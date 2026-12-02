@@ -1,0 +1,77 @@
+/**
+ * Tipos compartidos entre servidor y cliente.
+ * Este archivo NO importa nada del servidor (es cliente-safe).
+ */
+
+export interface WishlistItem {
+  id: string;
+  text: string;
+  url?: string;
+}
+
+export interface SentQuestion {
+  question_text: string;
+  answer_text: string | null;
+  created_at: string;
+  answered_at: string | null;
+}
+
+export interface ReceivedQuestion {
+  id: string;
+  question_text: string;
+  answer_text: string | null;
+  created_at: string;
+  answered_at: string | null;
+}
+
+export interface TargetInfo {
+  name: string;
+  wishlist_items: WishlistItem[];
+  wishlist_notes: string;
+  sent_questions: SentQuestion[];
+}
+
+export interface ParticipantPayload {
+  event: {
+    title: string;
+    event_date: string;
+    budget: string;
+    notes: string;
+    is_drawn: boolean;
+  };
+  me: {
+    name: string;
+    has_revealed: boolean;
+    wishlist_items: WishlistItem[];
+    wishlist_notes: string;
+  };
+  target: TargetInfo | null;
+  received_questions: ReceivedQuestion[];
+}
+
+/** Participante sanitizado para el panel del organizador (BLIND admin). */
+export interface AdminParticipant {
+  id: string;
+  name: string;
+  phone: string | null;
+  token: string;
+  has_revealed: boolean;
+  has_wishlist: boolean;
+  unanswered_questions_count: number;
+}
+
+export interface AdminEvent {
+  id: string;
+  title: string;
+  event_date: string;
+  budget: string;
+  notes: string;
+  is_drawn: boolean;
+  created_at: string;
+  participants: AdminParticipant[];
+}
+
+export interface ApiError {
+  error: string;
+  message: string;
+}
