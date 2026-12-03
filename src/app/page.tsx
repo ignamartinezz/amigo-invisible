@@ -1,10 +1,16 @@
 import Link from 'next/link';
 
+import ChristmasCountdown from '@/components/ChristmasCountdown';
 import GiftMascot from '@/components/GiftMascot';
+import ThemeToggle from '@/components/ThemeToggle';
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
+    <main className="relative mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
+      <div className="absolute right-4 top-4">
+        <ThemeToggle />
+      </div>
+
       <section className="pasito-card px-6 py-8 text-center">
         <div className="flex justify-center">
           <GiftMascot mood="idle" size={150} />
@@ -30,6 +36,10 @@ export default function HomePage() {
           </li>
         </ul>
       </section>
+
+      <div className="mt-6">
+        <ChristmasCountdown />
+      </div>
 
       <footer className="mt-6 text-center">
         <Link

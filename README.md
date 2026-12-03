@@ -21,6 +21,9 @@ src/
     api/p/[token]/                # Route handlers del participante
   components/
     GiftMascot.tsx                # Mascota SVG (idle/happy/detective/shrug)
+    ChristmasCountdown.tsx        # Contador en vivo hasta Navidad (25/12, hora Argentina)
+    ThemeProvider.tsx             # Modo claro/noche (localStorage + prefers-color-scheme)
+    ThemeToggle.tsx               # Botón día/noche estilo Pasito
     admin/AdminApp.tsx            # Login + eventos + CRUD
     admin/EventDetail.tsx         # Participantes, sorteo, acciones WhatsApp
     participant/ParticipantApp.tsx# Destapar, pistas del asignado, preguntas ninja

@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Eye, ExternalLink, LoaderCircle, Send, Sparkles } from 'lucide-react';
 
+import ChristmasCountdown from '@/components/ChristmasCountdown';
 import GiftMascot from '@/components/GiftMascot';
 import HintsTab from '@/components/participant/HintsTab';
+import ThemeToggle from '@/components/ThemeToggle';
 import { apiCall } from '@/lib/client-api';
 import type { ParticipantPayload, SentQuestion } from '@/lib/types';
 
@@ -30,7 +32,7 @@ async function celebrate(): Promise<void> {
 
 function SentQuestionBubble({ question }: { question: SentQuestion }) {
   return (
-    <div className="rounded-2xl border-2 border-ink bg-white px-3 py-2">
+    <div className="rounded-2xl border-2 border-ink bg-cream px-3 py-2">
       <p className="text-sm font-bold">🕵️ {question.question_text}</p>
       {question.answer_text ? (
         <p className="mt-1 rounded-xl bg-mint-soft px-2 py-1 text-sm">💬 {question.answer_text}</p>
@@ -132,7 +134,10 @@ export default function ParticipantApp({ token }: { token: string }) {
 
   if (phase === 'invalid') {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
+      <main className="relative mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
+        <div className="absolute right-4 top-4">
+          <ThemeToggle />
+        </div>
         <section className="pasito-card px-6 py-8 text-center">
           <div className="flex justify-center">
             <GiftMascot mood="shrug" size={140} />
@@ -149,7 +154,10 @@ export default function ParticipantApp({ token }: { token: string }) {
 
   if (phase === 'error' || !payload) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
+      <main className="relative mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
+        <div className="absolute right-4 top-4">
+          <ThemeToggle />
+        </div>
         <section className="pasito-card px-6 py-8 text-center">
           <div className="flex justify-center">
             <GiftMascot mood="shrug" size={120} />
@@ -169,7 +177,10 @@ export default function ParticipantApp({ token }: { token: string }) {
   return (
     <main className="mx-auto max-w-md px-4 pb-16 pt-6">
       <header>
-        <h1 className="font-display text-3xl font-bold">¡Hola, {me.name}!</h1>
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="font-display min-w-0 flex-1 break-words text-3xl font-bold">¡Hola, {me.name}!</h1>
+          <ThemeToggle />
+        </div>
         <div className="mt-2 flex flex-wrap gap-2">
           <span className="pasito-chip bg-coral-soft">🎁 {event.title}</span>
           {event.event_date && <span className="pasito-chip">📅 {event.event_date}</span>}
@@ -177,7 +188,11 @@ export default function ParticipantApp({ token }: { token: string }) {
         </div>
       </header>
 
-      <div className="mt-5 grid grid-cols-2 gap-3">
+      <div className="mt-4">
+        <ChristmasCountdown compact />
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-3">
         <button
           type="button"
           onClick={() => setTab('gift')}

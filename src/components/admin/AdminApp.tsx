@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Dices, LoaderCircle, Lock, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react';
 
+import ChristmasCountdown from '@/components/ChristmasCountdown';
 import EventDetail from '@/components/admin/EventDetail';
 import GiftMascot from '@/components/GiftMascot';
+import ThemeToggle from '@/components/ThemeToggle';
 import Toast from '@/components/Toast';
 import { apiCall } from '@/lib/client-api';
 import type { AdminEvent } from '@/lib/types';
@@ -218,7 +220,10 @@ export default function AdminApp() {
 
   if (phase === 'login') {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
+      <main className="relative mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
+        <div className="absolute right-4 top-4">
+          <ThemeToggle />
+        </div>
         <section className="pasito-card px-6 py-8 text-center">
           <div className="flex justify-center">
             <GiftMascot mood="detective" size={130} />
@@ -260,10 +265,17 @@ export default function AdminApp() {
     <main className="mx-auto max-w-md px-4 pb-16 pt-6">
       <header className="flex items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold">Panel del organizador</h1>
-        <button type="button" onClick={() => void handleLogout()} className="pasito-btn pasito-btn-sm">
-          <LogOut {...ICON_PROPS} className="h-4 w-4" /> Salir
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <ThemeToggle />
+          <button type="button" onClick={() => void handleLogout()} className="pasito-btn pasito-btn-sm">
+            <LogOut {...ICON_PROPS} className="h-4 w-4" /> Salir
+          </button>
+        </div>
       </header>
+
+      <div className="mt-3">
+        <ChristmasCountdown compact />
+      </div>
 
       {selected ? (
         <EventDetail

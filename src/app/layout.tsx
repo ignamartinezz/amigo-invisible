@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Fredoka, Nunito } from 'next/font/google';
 
+import { ThemeProvider } from '@/components/ThemeProvider';
+
 import './globals.css';
 
 const fredoka = Fredoka({
@@ -32,8 +34,10 @@ export default function RootLayout({
   children: ReactNode;
 }>) {
   return (
-    <html lang="es" className={`${fredoka.variable} ${nunito.variable}`}>
-      <body className="antialiased">{children}</body>
+    <html lang="es" className={`${fredoka.variable} ${nunito.variable}`} suppressHydrationWarning>
+      <body className="antialiased">
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
     </html>
   );
 }

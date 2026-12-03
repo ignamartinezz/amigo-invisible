@@ -151,7 +151,7 @@ export default function HintsTab({ token, payload, onRefresh }: HintsTabProps) {
 
         <ul className="mt-3 space-y-2">
           {items.map((item) => (
-            <li key={item.id} className="space-y-1 rounded-2xl border-2 border-ink bg-white px-3 py-2">
+            <li key={item.id} className="space-y-1 rounded-2xl border-2 border-ink bg-cream px-3 py-2">
               <div className="flex items-center gap-2">
                 <input
                   className="pasito-input"

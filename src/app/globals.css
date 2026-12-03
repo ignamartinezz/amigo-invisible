@@ -1,20 +1,60 @@
 @import "tailwindcss";
 
+/* Dark mode por clase: ThemeProvider pone/quita .dark en <html> */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Variables de tema "Pasito": de día la paleta crema original; de noche,
+ * "Pasito Nocturno" (cálido, nunca negro puro). Los tokens de @theme pasan
+ * por estas variables, así el modo noche reenciende toda la interfaz sin
+ * tocar los componentes.
+ */
+:root {
+  --p-bg: #fff8ee;
+  --p-surface: #ffffff;
+  --p-surface-input: #ffffff;
+  --p-line: #2b2623;
+  --p-hard-shadow: #2b2623;
+  --p-text: #2b2623;
+  --p-text-soft: #6b625c;
+  --p-placeholder: #6b625c;
+  --p-coral-soft: #fff0f0;
+  --p-mint-soft: #e6faf8;
+  --p-sunny-soft: #fff9e6;
+  --p-lilac-soft: #f3eeff;
+}
+
+.dark {
+  --p-bg: #1a1716; /* carbón cálido nocturno */
+  --p-surface: #262220; /* tarjetas */
+  --p-surface-input: #1f1b1a; /* inputs y textareas */
+  --p-line: #f5ebe0; /* contraste claro definido para los bordes gruesos */
+  --p-hard-shadow: #0d0b0a; /* sombra sólida táctil */
+  --p-text: #fff8ee; /* crema suave, sin encandilar */
+  --p-text-soft: #c8bdb4;
+  --p-placeholder: #9a8f87;
+  /* Pasteles translúcidos y legibles sobre las superficies oscuras */
+  --p-coral-soft: rgb(255 92 92 / 0.16);
+  --p-mint-soft: rgb(46 196 182 / 0.16);
+  --p-sunny-soft: rgb(255 209 102 / 0.16);
+  --p-lilac-soft: rgb(167 139 250 / 0.16);
+}
+
 @theme {
-  /* Paleta Pasito */
-  --color-cream: #fff8ee;
-  --color-ink: #2b2623;
-  --color-ink-soft: #6b625c;
+  /* Paleta Pasito: los tokens temáticos pasan por las variables de tema */
+  --color-cream: var(--p-bg);
+  --color-ink: var(--p-line);
+  --color-ink-soft: var(--p-text-soft);
   --color-coral: #ff5c5c;
   --color-coral-deep: #e14b4b;
   --color-mint: #2ec4b6;
   --color-mint-deep: #21a99c;
   --color-sunny: #ffd166;
   --color-lilac: #a78bfa;
-  --color-coral-soft: #fff0f0;
-  --color-mint-soft: #e6faf8;
-  --color-sunny-soft: #fff9e6;
-  --color-lilac-soft: #f3eeff;
+  --color-coral-soft: var(--p-coral-soft);
+  --color-mint-soft: var(--p-mint-soft);
+  --color-sunny-soft: var(--p-sunny-soft);
+  --color-lilac-soft: var(--p-lilac-soft);
 
   --font-sans: var(--font-nunito), "Nunito", ui-sans-serif, system-ui, sans-serif;
 }
@@ -26,8 +66,8 @@
 
 @layer base {
   body {
-    background-color: var(--color-cream);
-    color: var(--color-ink);
+    background-color: var(--p-bg);
+    color: var(--p-text);
     font-family: var(--font-sans);
     font-weight: 600;
   }
@@ -36,10 +76,10 @@
 @layer components {
   /* Tarjeta Pasito */
   .pasito-card {
-    background-color: #ffffff;
-    border: 2px solid var(--color-ink);
+    background-color: var(--p-surface);
+    border: 2px solid var(--p-line);
     border-radius: 1.5rem;
-    box-shadow: 0 4px 0 var(--color-ink);
+    box-shadow: 0 4px 0 var(--p-hard-shadow);
   }
 
   /* Botón táctil 3D */
@@ -50,15 +90,15 @@
     gap: 0.5rem;
     min-height: 52px;
     padding: 0.5rem 1.25rem;
-    border: 2px solid var(--color-ink);
+    border: 2px solid var(--p-line);
     border-radius: 1rem;
     font-family: var(--font-fredoka), "Fredoka", ui-rounded, sans-serif;
     font-weight: 700;
     font-size: 1.05rem;
     line-height: 1.2;
-    color: var(--color-ink);
-    background-color: #ffffff;
-    box-shadow: 0 4px 0 var(--color-ink);
+    color: var(--p-text);
+    background-color: var(--p-surface);
+    box-shadow: 0 4px 0 var(--p-hard-shadow);
     cursor: pointer;
     user-select: none;
     transition:
@@ -69,7 +109,7 @@
   }
   .pasito-btn:active:not(:disabled) {
     transform: translateY(4px);
-    box-shadow: 0 0 0 var(--color-ink);
+    box-shadow: 0 0 0 var(--p-hard-shadow);
   }
   .pasito-btn:disabled {
     opacity: 0.45;
@@ -85,6 +125,8 @@
   }
   .pasito-btn-sunny {
     background-color: var(--color-sunny);
+    /* Texto oscuro sobre amarillo para que siempre sea legible */
+    color: #2b2623;
   }
   .pasito-btn-lilac {
     background-color: var(--color-lilac);
@@ -94,7 +136,7 @@
     min-height: 42px;
     font-size: 0.95rem;
     padding: 0.375rem 0.9rem;
-    box-shadow: 0 3px 0 var(--color-ink);
+    box-shadow: 0 3px 0 var(--p-hard-shadow);
   }
 
   /* Chip */
@@ -102,13 +144,13 @@
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    border: 2px solid var(--color-ink);
+    border: 2px solid var(--p-line);
     border-radius: 999px;
     padding: 0.2rem 0.75rem;
-    background-color: #ffffff;
+    background-color: var(--p-surface);
     font-size: 0.8rem;
     font-weight: 800;
-    color: var(--color-ink);
+    color: var(--p-text);
     white-space: nowrap;
   }
 
@@ -116,18 +158,18 @@
   .pasito-input {
     width: 100%;
     min-height: 48px;
-    border: 2px solid var(--color-ink);
+    border: 2px solid var(--p-line);
     border-radius: 1rem;
-    background-color: #ffffff;
+    background-color: var(--p-surface-input);
     padding: 0.625rem 1rem;
     font-family: inherit;
     font-size: 1rem;
     font-weight: 600;
-    color: var(--color-ink);
+    color: var(--p-text);
     -webkit-tap-highlight-color: transparent;
   }
   .pasito-input::placeholder {
-    color: color-mix(in srgb, var(--color-ink-soft) 75%, transparent);
+    color: var(--p-placeholder);
     font-weight: 600;
   }
   .pasito-input:focus {
@@ -135,7 +177,7 @@
     outline-offset: 1px;
   }
   .pasito-input:disabled {
-    background-color: var(--color-cream);
+    background-color: var(--p-bg);
     opacity: 0.6;
   }
   textarea.pasito-input {
