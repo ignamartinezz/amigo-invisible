@@ -111,7 +111,7 @@ export default function ChristmasCountdown({ compact = false }: ChristmasCountdo
   return (
     <section className="pasito-card bg-coral-soft px-4 py-4" aria-label="Cuánto falta para Navidad">
       <p className={`font-display text-center font-bold ${compact ? 'text-sm' : 'text-base'}`}>
-        CUENTA REGRESIVA
+        ⏳ CUENTA REGRESIVA ⏳
       </p>
       <div className={`mt-3 grid grid-cols-4 ${compact ? 'gap-1.5' : 'gap-2'}`}>
         {boxes.map((box) => (
