@@ -20,7 +20,7 @@ process.env.ENCRYPTION_KEY = '0f'.repeat(32); // 64 hex chars = 32 bytes
 
 const { encryptAssignment, decryptAssignment } = await import('../src/lib/crypto.ts');
 const { cyclicAssignmentMap } = await import('../src/lib/draw.ts');
-const { normalizeName, participantCreateSchema, wishlistSchema } = await import('../src/lib/validation.ts');
+const { joinCreateSchema, normalizeName, participantCreateSchema, wishlistSchema } = await import('../src/lib/validation.ts');
 
 let passed = 0;
 function pass(message: string): void {
@@ -150,6 +150,11 @@ console.log('[3/5] Sanitización de URLs y teléfonos…');
   const noPhone = participantCreateSchema.safeParse({ name: 'Prueba', phone: 'sin-numero' });
   assert.equal(noPhone.success, true);
   assert.equal(noPhone.data?.phone, null, 'sin dígitos => null');
+
+  // Regresión de phone opcional: la clave ausente debe pasar y normalizar a null.
+  const absentPhone = joinCreateSchema.safeParse({ name: 'Prueba' });
+  assert.equal(absentPhone.success, true, 'phone ausente aceptado (opcional)');
+  assert.equal(absentPhone.data?.phone, null, 'phone ausente => null');
 
   pass('javascript:/data:/vbscript: rechazadas; https aceptado; teléfonos normalizados a dígitos');
 }

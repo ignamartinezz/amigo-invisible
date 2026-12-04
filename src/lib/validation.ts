@@ -31,6 +31,8 @@ export const eventPatchSchema = eventCreateSchema
 
 /**
  * Teléfonos: se limpia dejando solo dígitos (máx. 16). Vacío o ausente => null.
+ * El .default(null) es imprescindible: en zod v4, un campo envuelto en
+ * .transform() no anuncia su opcionalidad y la clave deja de ser opcional.
  */
 export const phoneSchema = z
   .union([z.string().max(40), z.null(), z.undefined()])
@@ -38,7 +40,8 @@ export const phoneSchema = z
     if (value == null) return null;
     const digits = value.replace(/\D+/g, '').slice(0, 16);
     return digits.length === 0 ? null : digits;
-  });
+  })
+  .default(null);
 
 export const participantCreateSchema = z.object({
   name: trimmedText(80, 'El nombre'),
