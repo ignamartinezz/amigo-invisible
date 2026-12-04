@@ -38,6 +38,8 @@ export async function POST(request: Request) {
         budget: parsed.data.budget,
         notes: parsed.data.notes,
         invite_token: generateInviteToken(),
+        // Explícito: no dependemos del DEFAULT de la columna en la base.
+        registration_open: true,
       })
       .select('id, title, event_date, budget, notes, is_drawn, registration_open, invite_token, created_at')
       .single();
