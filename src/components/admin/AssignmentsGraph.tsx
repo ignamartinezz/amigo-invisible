@@ -16,8 +16,15 @@ interface AssignmentsGraphProps {
   pairs: AssignmentPair[];
 }
 
-function shorten(name: string, max = 14): string {
+function shorten(name: string, max = 18): string {
   return name.length > max ? `${name.slice(0, max - 1)}…` : name;
+}
+
+/** Píldora de rótulo: borde grueso + relleno de superficie (estilo chip Pasito). */
+function labelPill(name: string): { text: string; width: number; height: number } {
+  const text = shorten(name);
+  const width = Math.min(196, text.length * 10 + 22);
+  return { text, width, height: 30 };
 }
 
 /**
@@ -40,8 +47,8 @@ export default function AssignmentsGraph({ pairs }: AssignmentsGraphProps) {
   const n = Math.max(nodeNames.length, 1);
   const size = 480;
   const center = size / 2;
-  const radius = 150;
-  const nodeR = n > 20 ? 15 : n > 12 ? 19 : 26;
+  const radius = 128;
+  const nodeR = n > 20 ? 16 : n > 12 ? 21 : 28;
 
   const nodeAt = (index: number): NodePos => {
     const angle = (index / n) * Math.PI * 2 - Math.PI / 2;
@@ -88,13 +95,19 @@ export default function AssignmentsGraph({ pairs }: AssignmentsGraphProps) {
               viewBox="0 0 10 10"
               refX="8.5"
               refY="5"
-              markerWidth="5.5"
-              markerHeight="5.5"
+              markerWidth={n > 16 ? 4.5 : 6.5}
+              markerHeight={n > 16 ? 4.5 : 6.5}
               orient="auto"
             >
               <path d="M0 0 L10 5 L0 10 z" fill={EDGE_COLOR} />
             </marker>
           </defs>
+
+          {n <= 12 && (
+            <text x={center} y={center} textAnchor="middle" dominantBaseline="central" fontSize={34}>
+              🎁
+            </text>
+          )}
 
           {pairs.map((pair) => {
             const edge = edgeFor(pair);
@@ -104,9 +117,9 @@ export default function AssignmentsGraph({ pairs }: AssignmentsGraphProps) {
                 d={`M ${edge.sx.toFixed(1)} ${edge.sy.toFixed(1)} Q ${edge.cxp.toFixed(1)} ${edge.cyp.toFixed(1)} ${edge.ex.toFixed(1)} ${edge.ey.toFixed(1)}`}
                 fill="none"
                 stroke={EDGE_COLOR}
-                strokeWidth={n > 16 ? 2 : 3}
+                strokeWidth={n > 16 ? 2 : 3.5}
                 strokeLinecap="round"
-                opacity={0.85}
+                opacity={0.9}
                 markerEnd="url(#pasito-arrow)"
               />
             );
@@ -114,10 +127,14 @@ export default function AssignmentsGraph({ pairs }: AssignmentsGraphProps) {
 
           {nodeNames.map((name, index) => {
             const node = nodeAt(index);
-            const labelX = center + (radius + nodeR + 16) * node.cos;
-            const labelY = center + (radius + nodeR + 16) * node.sin;
-            const anchor = node.cos > 0.3 ? 'start' : node.cos < -0.3 ? 'end' : 'middle';
-            const dy = node.sin > 0.3 ? 13 : node.sin < -0.3 ? -8 : 5;
+            const pill = labelPill(name);
+            // Rótulo afuera del anillo, con clamp para que la píldora nunca
+            // se salga del lienzo (los nombres largos se acercan al centro).
+            const spread = radius + nodeR + 30;
+            let labelX = center + spread * node.cos;
+            let labelY = center + spread * node.sin;
+            labelX = Math.min(Math.max(labelX, pill.width / 2 + 8), size - pill.width / 2 - 8);
+            labelY = Math.min(Math.max(labelY, pill.height / 2 + 14), size - pill.height / 2 - 6);
             return (
               <g key={`node-${name}`}>
                 <circle
@@ -134,22 +151,33 @@ export default function AssignmentsGraph({ pairs }: AssignmentsGraphProps) {
                   textAnchor="middle"
                   dominantBaseline="central"
                   style={{ fontFamily: 'var(--font-fredoka)', fill: 'var(--p-text)' }}
-                  fontSize={nodeR > 18 ? 17 : 13}
+                  fontSize={nodeR > 18 ? 18 : 14}
                   fontWeight={700}
                 >
                   {name.trim().charAt(0).toUpperCase()}
                 </text>
-                <text
-                  x={labelX}
-                  y={labelY}
-                  textAnchor={anchor}
-                  dy={dy}
-                  style={{ fontFamily: 'var(--font-nunito)', fill: 'var(--p-text)' }}
-                  fontSize={12.5}
-                  fontWeight={800}
-                >
-                  {shorten(name)}
-                </text>
+                <g>
+                  <rect
+                    x={labelX - pill.width / 2}
+                    y={labelY - pill.height / 2}
+                    width={pill.width}
+                    height={pill.height}
+                    rx={15}
+                    strokeWidth={2.5}
+                    style={{ fill: 'var(--p-surface)', stroke: 'var(--p-line)' }}
+                  />
+                  <text
+                    x={labelX}
+                    y={labelY}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    style={{ fontFamily: 'var(--font-nunito)', fill: 'var(--p-text)' }}
+                    fontSize={16}
+                    fontWeight={800}
+                  >
+                    {pill.text}
+                  </text>
+                </g>
               </g>
             );
           })}
