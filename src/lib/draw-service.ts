@@ -1,13 +1,14 @@
 import 'server-only';
 
-import { buildEncryptedAssignments } from './draw.ts';
+import { buildEncryptedAssignments, type DrawConstraint, validateConstraints } from './draw.ts';
+import { isMissingTableError } from './prearrangement-queries.ts';
 import { getSupabaseAdmin } from './supabase.ts';
 
-export type DrawFailureCode = 'not_found' | 'already_drawn' | 'not_enough';
+export type DrawFailureCode = 'not_found' | 'already_drawn' | 'not_enough' | 'bad_constraints';
 
 export type DrawResult =
   | { ok: true; assigned: number }
-  | { ok: false; code: DrawFailureCode; participantCount?: number };
+  | { ok: false; code: DrawFailureCode; participantCount?: number; message?: string };
 
 /**
  * Sorteo seguro:
@@ -35,6 +36,32 @@ export async function runDraw(eventId: string): Promise<DrawResult> {
     return { ok: false, code: 'not_enough', participantCount: participants?.length ?? 0 };
   }
 
+  const ids = ((participants ?? []) as unknown as Array<{ id: string }>).map(
+    (participant) => participant.id,
+  );
+
+  // Pre-arreglos del organizador: la tabla es opcional hasta correr la
+  // migración; si todavía no existe, se sortea como siempre (sin fijados).
+  const constraints: DrawConstraint[] = [];
+  const { data: rawPairs, error: pairsError } = await supabase
+    .from('prearranged_pairs')
+    .select('giver_id, target_id')
+    .eq('event_id', eventId);
+  if (pairsError && !isMissingTableError(pairsError)) {
+    throw new Error(`No se pudo leer los pre-arreglos: ${pairsError.message}`);
+  }
+  for (const pair of (rawPairs ?? []) as Array<{ giver_id: string; target_id: string }>) {
+    constraints.push({ giverId: pair.giver_id, targetId: pair.target_id });
+  }
+  const constraintProblem = validateConstraints(ids, constraints);
+  if (constraintProblem) {
+    return { ok: false, code: 'bad_constraints', message: constraintProblem };
+  }
+
+  // Cómputo puro ANTES del claim: si los pre-arreglos no dejan ningún sorteo
+  // válido, el evento no queda marcado a medias.
+  const assignments = buildEncryptedAssignments(ids, eventId, constraints);
+
   // Claim atómico: solo un request logra pasar el update condicional.
   const { data: claimed } = await supabase
     .from('events')
@@ -44,11 +71,6 @@ export async function runDraw(eventId: string): Promise<DrawResult> {
     .select('id')
     .maybeSingle();
   if (!claimed) return { ok: false, code: 'already_drawn' };
-
-  const assignments = buildEncryptedAssignments(
-    ((participants ?? []) as unknown as Array<{ id: string }>).map((participant) => participant.id),
-    eventId,
-  );
 
   let assigned = 0;
   for (const [giverId, payload] of assignments) {

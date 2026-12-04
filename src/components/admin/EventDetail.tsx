@@ -6,7 +6,7 @@ import { Dices, Link2, LoaderCircle, MessageCircle, Pencil, Plus, Trash2, X } fr
 import AssignmentsGraph from '@/components/admin/AssignmentsGraph';
 import GiftMascot from '@/components/GiftMascot';
 import { apiCall } from '@/lib/client-api';
-import type { AdminEvent, AdminParticipant, AssignmentPair } from '@/lib/types';
+import type { AdminEvent, AdminParticipant, AdminPrearrangement, AssignmentPair } from '@/lib/types';
 import { inviteMessage, joinLink, joinMessage, participantLink, questionPingMessage, whatsappUrl } from '@/lib/whatsapp';
 
 const ICON_PROPS = { strokeWidth: 2.5 } as const;
@@ -175,6 +175,70 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
       setPairs(data.pairs);
     } else {
       setPairsError(result.errorMessage ?? 'No se pudo leer los emparejamientos.');
+    }
+  };
+
+  const [prearrOpen, setPrearrOpen] = useState(false);
+  const [prearrLoaded, setPrearrLoaded] = useState(false);
+  const [prearrBusy, setPrearrBusy] = useState(false);
+  const [prearrError, setPrearrError] = useState<string | null>(null);
+  const [prearrTableMissing, setPrearrTableMissing] = useState(false);
+  const [prearr, setPrearr] = useState<AdminPrearrangement[]>([]);
+  const [prearrGiver, setPrearrGiver] = useState('');
+  const [prearrTarget, setPrearrTarget] = useState('');
+
+  const refreshPrearr = async () => {
+    setPrearrBusy(true);
+    setPrearrError(null);
+    const result = await apiCall<{ pairs: AdminPrearrangement[]; table_missing: boolean }>(
+      `/api/admin/events/${event.id}/prearrangements`,
+    );
+    setPrearrBusy(false);
+    const data = result.data;
+    if (result.ok && data) {
+      setPrearr(data.pairs);
+      setPrearrTableMissing(data.table_missing);
+      setPrearrLoaded(true);
+    } else {
+      setPrearrError(result.errorMessage ?? 'No se pudo leer los pre-arreglos.');
+    }
+  };
+
+  const togglePrearr = async () => {
+    const next = !prearrOpen;
+    setPrearrOpen(next);
+    if (next && !prearrLoaded) await refreshPrearr();
+  };
+
+  const handleAddPrearr = async () => {
+    if (!prearrGiver || !prearrTarget || prearrGiver === prearrTarget || prearrBusy) return;
+    setPrearrBusy(true);
+    setPrearrError(null);
+    const result = await apiCall(`/api/admin/events/${event.id}/prearrangements`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ giver_id: prearrGiver, target_id: prearrTarget }),
+    });
+    setPrearrBusy(false);
+    if (result.ok) {
+      setPrearrGiver('');
+      setPrearrTarget('');
+      await refreshPrearr();
+    } else {
+      setPrearrError(result.errorMessage ?? 'No se pudo fijar el pre-arreglo.');
+    }
+  };
+
+  const handleRemovePrearr = async (pair: AdminPrearrangement) => {
+    if (prearrBusy) return;
+    setPrearrBusy(true);
+    setPrearrError(null);
+    const result = await apiCall(`/api/admin/prearrangements/${pair.id}`, { method: 'DELETE' });
+    setPrearrBusy(false);
+    if (result.ok) {
+      await refreshPrearr();
+    } else {
+      setPrearrError(result.errorMessage ?? 'No se pudo borrar el pre-arreglo.');
     }
   };
 
@@ -365,6 +429,114 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
                   </li>
                 ))}
               </ul>
+            )}
+          </div>
+
+          <div className="pasito-card mt-4 px-5 py-4">
+            <button
+              type="button"
+              onClick={() => void togglePrearr()}
+              className="flex w-full items-center justify-between gap-2 text-left"
+            >
+              <span className="font-display font-bold">
+                🎯 Pre-arreglos {prearr.length > 0 && `(${prearr.length})`}
+              </span>
+              <span className="text-xs font-bold text-ink-soft">
+                {prearrOpen ? 'ocultar ▲' : 'ver ▼'}
+              </span>
+            </button>
+            {prearrOpen && (
+              <div className="mt-3">
+                <p className="text-sm text-ink-soft">
+                  ¿Alguien ya le compró el regalo a otro? Fijá quién le regala a quién y el sorteo
+                  lo respeta al armar la cadena del resto.
+                </p>
+                {prearrTableMissing && (
+                  <p className="mt-3 rounded-2xl border-2 border-ink bg-sunny-soft px-3 py-2 text-xs font-bold">
+                    ⚠️ Falta crear la tabla <span className="font-mono">prearranged_pairs</span> en
+                    Supabase: corré el bloque nuevo de supabase/schema.sql en el editor SQL. Sin eso
+                    el sorteo funciona igual, pero ignorando los pre-arreglos.
+                  </p>
+                )}
+                <div className="mt-3 space-y-3">
+                  <select
+                    className="pasito-input"
+                    value={prearrGiver}
+                    onChange={(changeEvent) => setPrearrGiver(changeEvent.target.value)}
+                    aria-label="Quién regala"
+                  >
+                    <option value="">Quién regala…</option>
+                    {event.participants
+                      .filter((participant) => !prearr.some((pair) => pair.giver_id === participant.id))
+                      .map((participant) => (
+                        <option key={participant.id} value={participant.id}>
+                          {participant.name}
+                        </option>
+                      ))}
+                  </select>
+                  <select
+                    className="pasito-input"
+                    value={prearrTarget}
+                    onChange={(changeEvent) => setPrearrTarget(changeEvent.target.value)}
+                    aria-label="A quién le regala"
+                  >
+                    <option value="">Le regala a…</option>
+                    {event.participants
+                      .filter(
+                        (participant) =>
+                          !prearr.some((pair) => pair.target_id === participant.id) &&
+                          participant.id !== prearrGiver &&
+                          !prearr.some(
+                            (pair) => pair.giver_id === participant.id && pair.target_id === prearrGiver,
+                          ),
+                      )
+                      .map((participant) => (
+                        <option key={participant.id} value={participant.id}>
+                          {participant.name}
+                        </option>
+                      ))}
+                  </select>
+                  {prearrError && <p className="text-sm font-bold text-coral">{prearrError}</p>}
+                  <button
+                    type="button"
+                    onClick={() => void handleAddPrearr()}
+                    disabled={
+                      prearrBusy || !prearrGiver || !prearrTarget || prearrGiver === prearrTarget
+                    }
+                    className="pasito-btn pasito-btn-mint w-full"
+                  >
+                    {prearrBusy ? (
+                      <LoaderCircle {...ICON_PROPS} className="h-5 w-5 animate-spin" />
+                    ) : null}
+                    Fijar pre-arreglo
+                  </button>
+                </div>
+                {prearr.length > 0 && (
+                  <ul className="mt-3 space-y-2">
+                    {prearr.map((pair) => (
+                      <li
+                        key={pair.id}
+                        className="flex items-center justify-between gap-2 rounded-2xl border-2 border-ink px-3 py-2 text-sm"
+                      >
+                        <span className="min-w-0">
+                          <span className="font-bold">{pair.giver_name}</span>{' '}
+                          <span className="font-extrabold text-coral">🎁 →</span>{' '}
+                          <span className="font-bold">{pair.target_name}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleRemovePrearr(pair)}
+                          disabled={prearrBusy}
+                          className="pasito-btn pasito-btn-sm pasito-btn-coral shrink-0"
+                          aria-label={`Borrar pre-arreglo de ${pair.giver_name}`}
+                        >
+                          <Trash2 {...ICON_PROPS} className="h-4 w-4" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             )}
           </div>
 
@@ -574,6 +746,11 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
             <p className="mt-2 text-sm text-ink-soft">
               Una vez sorteado no se puede deshacer, ni agregar ni borrar participantes.
             </p>
+            {prearrLoaded && prearr.length > 0 && (
+              <p className="mt-2 text-sm font-bold">
+                🎯 Se van a respetar tus {prearr.length} pre-arreglo(s) tal cual los fijaste.
+              </p>
+            )}
             <div className="mt-4 flex gap-2">
               <button type="button" onClick={() => setConfirmDraw(false)} className="pasito-btn flex-1">
                 Cancelar

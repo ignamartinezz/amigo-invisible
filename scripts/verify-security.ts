@@ -19,7 +19,7 @@ process.env.ADMIN_SECRET = 'verify-test-admin-secret-1234';
 process.env.ENCRYPTION_KEY = '0f'.repeat(32); // 64 hex chars = 32 bytes
 
 const { encryptAssignment, decryptAssignment } = await import('../src/lib/crypto.ts');
-const { cyclicAssignmentMap } = await import('../src/lib/draw.ts');
+const { buildEncryptedAssignments, cyclicAssignmentMap, validateConstraints } = await import('../src/lib/draw.ts');
 const { joinCreateSchema, normalizeName, participantCreateSchema, wishlistSchema } = await import('../src/lib/validation.ts');
 
 let passed = 0;
@@ -42,7 +42,7 @@ async function collect(dir: string, files: string[] = []): Promise<string[]> {
   return files;
 }
 
-console.log('[1/5] Cifrado AES-256-GCM con AAD…');
+console.log('[1/6] Cifrado AES-256-GCM con AAD…');
 {
   const context = {
     eventId: '11111111-1111-4111-8111-111111111111',
@@ -83,7 +83,7 @@ console.log('[1/5] Cifrado AES-256-GCM con AAD…');
   pass('rechaza payloads malformados');
 }
 
-console.log('[2/5] Sorteo cíclico (Fisher-Yates con crypto.randomInt)…');
+console.log('[2/6] Sorteo cíclico (Fisher-Yates con crypto.randomInt)…');
 {
   for (const n of [3, 5, 12]) {
     let selfAssignments = 0;
@@ -107,7 +107,7 @@ console.log('[2/5] Sorteo cíclico (Fisher-Yates con crypto.randomInt)…');
   }
 }
 
-console.log('[3/5] Sanitización de URLs y teléfonos…');
+console.log('[3/6] Sanitización de URLs y teléfonos…');
 {
   const badJs = wishlistSchema.safeParse({
     wishlist_items: [{ id: 'x1', text: 'Pista válida', url: 'javascript:alert(1)' }],
@@ -159,7 +159,7 @@ console.log('[3/5] Sanitización de URLs y teléfonos…');
   pass('javascript:/data:/vbscript: rechazadas; https aceptado; teléfonos normalizados a dígitos');
 }
 
-console.log('[4/5] Auditoría estática Anti-Spoiler sobre src/app/api/admin…');
+console.log('[4/6] Auditoría estática Anti-Spoiler sobre src/app/api/admin…');
 {
   const adminDir = join(import.meta.dirname, '..', 'src', 'app', 'api', 'admin');
   const files = await collect(adminDir);
@@ -198,7 +198,7 @@ console.log('[4/5] Auditoría estática Anti-Spoiler sobre src/app/api/admin…'
   );
 }
 
-console.log('[5/5] Inscripción pública: auditoría de leak y normalización…');
+console.log('[5/6] Inscripción pública: auditoría de leak y normalización…');
 {
   // Las rutas /api/join deben ser ciegas: ni claves de acceso, ni contactos,
   // ni emparejamientos, ni textos de preguntas.
@@ -228,4 +228,132 @@ console.log('[5/5] Inscripción pública: auditoría de leak y normalización…
   pass('normalización detecta "Martín" == "  martin  " y distingue apellidos distintos');
 }
 
-console.log(`\n✅ Verificación completa: 5/5 suites en verde (${passed} checks).`);
+console.log('[6/6] Sorteos con pre-arreglos (constraints del organizador)…');
+{
+  // Validador: rechaza autoregalos, repetidos, mutuos y desconocidos.
+  {
+    const ids = ['a', 'b', 'c', 'd'];
+    assert.equal(validateConstraints(ids, [{ giverId: 'a', targetId: 'b' }]), null, 'válido aceptado');
+    assert.notEqual(
+      validateConstraints(ids, [{ giverId: 'a', targetId: 'a' }]),
+      null,
+      'autoregalo rechazado',
+    );
+    assert.notEqual(
+      validateConstraints(ids, [
+        { giverId: 'a', targetId: 'b' },
+        { giverId: 'a', targetId: 'c' },
+      ]),
+      null,
+      'dador repetido rechazado',
+    );
+    assert.notEqual(
+      validateConstraints(ids, [
+        { giverId: 'a', targetId: 'b' },
+        { giverId: 'c', targetId: 'b' },
+      ]),
+      null,
+      'destino repetido rechazado',
+    );
+    assert.notEqual(
+      validateConstraints(ids, [
+        { giverId: 'a', targetId: 'b' },
+        { giverId: 'b', targetId: 'a' },
+      ]),
+      null,
+      'par mutuo rechazado',
+    );
+    assert.notEqual(
+      validateConstraints(ids, [{ giverId: 'a', targetId: 'zzz' }]),
+      null,
+      'id desconocido rechazado',
+    );
+    pass('validador de pre-arreglos: autoregalo, repetidos, mutuos y desconocidos rechazados');
+  }
+
+  // Propiedades sobre muchos sorteos con pre-arreglos aleatorios.
+  {
+    const cases: Array<[number, number]> = [
+      [4, 1],
+      [6, 2],
+      [8, 3],
+      [10, 4],
+      [12, 5],
+      [15, 7],
+      [9, 0],
+    ];
+    for (const [n, k] of cases) {
+      for (let iteration = 0; iteration < 300; iteration++) {
+        const ids = Array.from({ length: n }, (_, index) => `q${iteration}-${index}`);
+        // k pre-arreglos válidos: inyección parcial sin autoregalos ni mutuos.
+        const pool = [...ids];
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        const constraints =
+          k > 0 && k * 2 <= n
+            ? Array.from({ length: k }, (_, index) => ({
+                giverId: pool[index] as string,
+                targetId: pool[k + index] as string,
+              }))
+            : [];
+        const map = cyclicAssignmentMap(ids, constraints);
+
+        assert.equal(map.size, n, 'permutación completa');
+        assert.equal(new Set([...map.values()]).size, n, 'sin destinos repetidos');
+        for (const constraint of constraints) {
+          assert.equal(map.get(constraint.giverId), constraint.targetId, 'pre-arreglo respetado');
+        }
+        for (const [giver, target] of map) {
+          assert.ok(giver !== target, 'sin autoregalos');
+          assert.ok(map.get(target) !== giver, 'sin pares mutuos');
+        }
+      }
+      pass(
+        `N=${n} con ${k} pre-arreglo(s): 300 sorteos => fijados respetados, permutación, sin autoregalos ni mutuos`,
+      );
+    }
+  }
+
+  // Cadena forzada cerrada (A→B→C→A) + 3 libres: completa sin romperse.
+  {
+    const ids = ['x1', 'x2', 'x3', 'y1', 'y2', 'y3'];
+    const forced = [
+      { giverId: 'x1', targetId: 'x2' },
+      { giverId: 'x2', targetId: 'x3' },
+      { giverId: 'x3', targetId: 'x1' },
+    ];
+    const map = cyclicAssignmentMap(ids, forced);
+    assert.equal(map.get('x1'), 'x2');
+    assert.equal(map.get('x2'), 'x3');
+    assert.equal(map.get('x3'), 'x1');
+    for (const [giver, target] of map) {
+      assert.ok(giver !== target, 'sin autoregalos');
+      assert.ok(map.get(target) !== giver, 'sin pares mutuos');
+    }
+    pass('cadena forzada cerrada + 3 libres: completa sin autoregalos ni mutuos');
+  }
+
+  // Round-trip cifrado con pre-arreglos (mismo AAD de siempre).
+  {
+    const eventId = '66666666-6666-4666-8666-666666666666';
+    const ids = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6'];
+    const constraints = [{ giverId: 'g1', targetId: 'g4' }];
+    const encrypted = buildEncryptedAssignments(ids, eventId, constraints);
+    assert.equal(encrypted.size, ids.length, 'cifra todos');
+    assert.equal(
+      decryptAssignment(encrypted.get('g1') as string, { eventId, giverId: 'g1' }),
+      'g4',
+      'par fijado cifrado y descifrable con su AAD',
+    );
+    for (const [giver, payload] of encrypted) {
+      const target = decryptAssignment(payload, { eventId, giverId: giver });
+      assert.ok(ids.includes(target), 'destino válido');
+      assert.ok(target !== giver, 'sin autoregalos');
+    }
+    pass('cifrado con pre-arreglos: ida y vuelta con AAD eventId:giverId');
+  }
+}
+
+console.log(`\n✅ Verificación completa: 6/6 suites en verde (${passed} checks).`);

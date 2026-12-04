@@ -95,6 +95,15 @@ export interface AssignmentPair {
   has_revealed: boolean;
 }
 
+/** Pre-arreglo del organizador: par fijado antes del sorteo. */
+export interface AdminPrearrangement {
+  id: string;
+  giver_id: string;
+  giver_name: string;
+  target_id: string;
+  target_name: string;
+}
+
 export interface ApiError {
   error: string;
   message: string;

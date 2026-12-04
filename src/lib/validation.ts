@@ -7,6 +7,12 @@ import { z } from 'zod';
 
 export const uuidSchema = z.uuid('Tiene que ser un id válido.');
 
+/** Pre-arreglo del organizador: dador y destino del evento. */
+export const prearrangementCreateSchema = z.object({
+  giver_id: uuidSchema,
+  target_id: uuidSchema,
+});
+
 export const secretSchema = z.object({
   secret: z.string().min(1, 'Ingresá la clave del organizador.').max(200, 'La clave es demasiado larga.'),
 });

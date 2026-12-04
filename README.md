@@ -82,7 +82,7 @@ npm run build   # build de producción
 npm run start   # servir el build
 ```
 
-`npm run verify` ejecuta cuatro suites: ida y vuelta AES-256-GCM con AAD (falla al alterar 1 byte o cambiar evento/dador), 1.000 sorteos cíclicos por N ∈ {3, 5, 12} (0 auto-asignaciones, 0 pares mutuos), sanitización de URLs (`javascript:`/`data:`/`vbscript:` bloqueados) y auditoría estática anti-spoiler sobre `src/app/api/admin/`.
+`npm run verify` ejecuta seis suites: ida y vuelta AES-256-GCM con AAD (falla al alterar 1 byte o cambiar evento/dador), 1.000 sorteos cíclicos por N ∈ {3, 5, 12} (0 auto-asignaciones, 0 pares mutuos), sanitización de URLs (`javascript:`/`data:`/`vbscript:` bloqueados), auditoría estática anti-spoiler sobre `src/app/api/admin/`, auditoría de la inscripción pública, y sorteos con pre-arreglos (fijados respetados, permutación completa, sin autoregalos ni mutuos, round-trip cifrado).
 
 ## Deploy a Vercel
 
@@ -107,6 +107,7 @@ git push origin main
 - **Admin ciego por defecto:** ningún endpoint devuelve `assigned_to_encrypted`, destinos descifrados ni textos de preguntas/respuestas — con una excepción explícita pedida por el dueño del producto: `GET /api/admin/events/[id]/assignments` (sesión de organizador, solo post-sorteo) descifra los emparejamientos en memoria para el grafo "Quién → quién" del panel.
 - **Login endurecido:** SHA-256 + `timingSafeEqual` (sin filtrar el largo), rate limit 10 intentos/15 min por IP, demora artificial de 400 ms en fallos, cookie de sesión HMAC-SHA256 de 24 h (`httpOnly`, `sameSite: lax`, `secure` en producción) y chequeo CSRF por `Origin` en todas las mutaciones.
 - **Sorteo a prueba de carreras:** Fisher-Yates con `crypto.randomInt`, ciclo único (sin auto-asignaciones ni pares cerrados), y claim atómico (`update ... where is_drawn = false`) que impide el doble sorteo.
+- **Pre-arreglos del organizador:** la tabla opcional `prearranged_pairs` fija pares antes del sorteo; el algoritmo respeta los fijados, completa el resto sin autoregalos ni nuevos pares mutuos y fusiona ciclos cuando la geometría lo permite. Sin migrar la tabla, todo degrada a sorteo clásico.
 - **Anti-bots de WhatsApp:** `has_revealed` **nunca** se marca en un GET; únicamente vía `POST /api/p/[token]/reveal` al tocar el botón.
 - **Inputs acotados:** zod en todos los cuerpos y parámetros; URLs solo `http`/`https`; teléfonos solo dígitos (≤16); máx. 50 participantes, 10 pistas, 500 chars de notas, 300 chars por pregunta/respuesta, 30 preguntas por destinatario y rate limits en preguntas/respuestas.
 - **Anti-spoiler por descarte:** el panel no muestra "respuestas nuevas sin leer", solo el número de pendientes por participante.

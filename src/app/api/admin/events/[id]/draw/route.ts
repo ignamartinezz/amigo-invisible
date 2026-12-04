@@ -24,6 +24,13 @@ export async function POST(
       if (result.code === 'already_drawn') {
         return fail(409, 'already_drawn', 'Este evento ya tiene su sorteo hecho.');
       }
+      if (result.code === 'bad_constraints') {
+        return fail(
+          422,
+          'bad_constraints',
+          `Los pre-arreglos dejan al sorteo sin salida: ${result.message ?? 'revisalos y probá de nuevo.'}`,
+        );
+      }
       return fail(
         400,
         'not_enough',
