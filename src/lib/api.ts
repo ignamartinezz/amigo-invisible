@@ -57,6 +57,15 @@ export function clientIp(request: Request): string {
 }
 
 export function logServerError(scope: string, error: unknown): void {
-  const message = error instanceof Error ? error.message : String(error);
+  let message: string;
+  if (error instanceof Error) {
+    message = error.message;
+  } else {
+    try {
+      message = JSON.stringify(error);
+    } catch {
+      message = String(error);
+    }
+  }
   console.error(`[amigo-invisible] ${scope}: ${message}`);
 }

@@ -34,21 +34,28 @@ function asWishlistItems(value: unknown): WishlistItem[] {
 
 export async function findParticipantByToken(token: string): Promise<ParticipantRow | null> {
   const supabase = getSupabaseAdmin();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('participants')
     .select('id, event_id, name, has_revealed, wishlist_items, wishlist_notes, assigned_to_encrypted')
     .eq('token', token)
     .maybeSingle();
+  if (error) {
+    // Un error de base nunca se reporta como "link inválido".
+    throw new Error(`No se pudo leer el participante: ${error.message}`);
+  }
   return (data as ParticipantRow | null) ?? null;
 }
 
 export async function getEventForParticipant(eventId: string): Promise<EventRow | null> {
   const supabase = getSupabaseAdmin();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('events')
     .select('id, title, event_date, budget, notes, is_drawn')
     .eq('id', eventId)
     .maybeSingle();
+  if (error) {
+    throw new Error(`No se pudo leer el evento: ${error.message}`);
+  }
   return (data as EventRow | null) ?? null;
 }
 
@@ -82,21 +89,27 @@ export async function buildTargetInfo(participant: ParticipantRow): Promise<Targ
   if (!targetId) return null;
 
   const supabase = getSupabaseAdmin();
-  const { data: target } = await supabase
+  const { data: target, error: targetError } = await supabase
     .from('participants')
     .select('name, wishlist_items, wishlist_notes')
     .eq('id', targetId)
     .maybeSingle();
+  if (targetError) {
+    throw new Error(`No se pudo leer el destinatario: ${targetError.message}`);
+  }
   if (!target) return null;
 
   // El único que puede preguntarle al destinatario es su dador asignado:
   // todas las preguntas recibidas son de este participante (anonimato).
-  const { data: sent } = await supabase
+  const { data: sent, error: sentError } = await supabase
     .from('questions')
     .select('question_text, answer_text, created_at, answered_at')
     .eq('recipient_id', targetId)
     .order('created_at', { ascending: false })
     .limit(30);
+  if (sentError) {
+    throw new Error(`No se pudo leer las preguntas enviadas: ${sentError.message}`);
+  }
 
   return {
     name: target.name,
@@ -114,12 +127,15 @@ export async function buildParticipantPayload(participant: ParticipantRow, event
     target = await buildTargetInfo(participant);
   }
 
-  const { data: received } = await supabase
+  const { data: received, error: receivedError } = await supabase
     .from('questions')
     .select('id, question_text, answer_text, created_at, answered_at')
     .eq('recipient_id', participant.id)
     .order('created_at', { ascending: false })
     .limit(30);
+  if (receivedError) {
+    throw new Error(`No se pudo leer las preguntas recibidas: ${receivedError.message}`);
+  }
 
   return {
     event: {

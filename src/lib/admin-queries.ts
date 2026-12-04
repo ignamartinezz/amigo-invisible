@@ -46,17 +46,23 @@ export async function listEventsForAdmin(): Promise<AdminEvent[]> {
 
   const eventIds = events.map((event) => event.id);
 
-  const { data: participants } = await supabase
+  const { data: participants, error: participantsError } = await supabase
     .from('participants')
     .select('id, event_id, name, phone, token, has_revealed, wishlist_items, wishlist_notes')
     .in('event_id', eventIds);
+  if (participantsError) {
+    throw new Error(`No se pudo leer los participantes: ${participantsError.message}`);
+  }
 
   // Solo conteo de pendientes: no seleccionamos textos de preguntas.
-  const { data: pendingQuestions } = await supabase
+  const { data: pendingQuestions, error: pendingError } = await supabase
     .from('questions')
     .select('recipient_id')
     .in('event_id', eventIds)
     .is('answer_text', null);
+  if (pendingError) {
+    throw new Error(`No se pudo leer las preguntas pendientes: ${pendingError.message}`);
+  }
 
   const pendingByRecipient = new Map<string, number>();
   for (const question of (pendingQuestions ?? []) as unknown as Array<{ recipient_id: string }>) {

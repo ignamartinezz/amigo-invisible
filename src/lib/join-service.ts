@@ -24,11 +24,15 @@ export type JoinLookupResult =
 export async function findJoinEvent(inviteToken: string): Promise<JoinLookupResult> {
   const supabase = getSupabaseAdmin();
 
-  const { data: rawEvent } = await supabase
+  const { data: rawEvent, error } = await supabase
     .from('events')
     .select('id, title, event_date, budget, notes, is_drawn, registration_open')
     .eq('invite_token', inviteToken)
     .maybeSingle();
+  if (error) {
+    // Nunca enmascarar un error de base como "link inválido".
+    throw new Error(`No se pudo leer el evento por su link: ${error.message}`);
+  }
   const event = rawEvent as JoinEventRow | null;
   if (!event) return { ok: false, code: 'not_found' };
 
@@ -39,12 +43,15 @@ export async function findJoinEvent(inviteToken: string): Promise<JoinLookupResu
 /** Solo los nombres de quienes ya se anotaron (nunca IDs ni contactos). */
 export async function listRegisteredNames(eventId: string): Promise<string[]> {
   const supabase = getSupabaseAdmin();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('participants')
     .select('name')
     .eq('event_id', eventId)
     .order('created_at', { ascending: true })
     .limit(MAX_PARTICIPANTS);
+  if (error) {
+    throw new Error(`No se pudo leer los nombres anotados: ${error.message}`);
+  }
   return ((data ?? []) as Array<{ name: string }>).map((row) => row.name);
 }
 
@@ -66,20 +73,26 @@ export async function registerParticipant(
 ): Promise<RegistrationResult> {
   const supabase = getSupabaseAdmin();
 
-  const { data: rawEvent } = await supabase
+  const { data: rawEvent, error: eventError } = await supabase
     .from('events')
     .select('id, is_drawn, registration_open')
     .eq('invite_token', inviteToken)
     .maybeSingle();
+  if (eventError) {
+    throw new Error(`No se pudo leer el evento por su link: ${eventError.message}`);
+  }
   const event = rawEvent as { id: string; is_drawn: boolean; registration_open: boolean } | null;
   if (!event) return { ok: false, code: 'not_found' };
   if (event.is_drawn) return { ok: false, code: 'event_drawn' };
   if (!event.registration_open) return { ok: false, code: 'registration_closed' };
 
-  const { count } = await supabase
+  const { count, error: countError } = await supabase
     .from('participants')
     .select('id', { count: 'exact', head: true })
     .eq('event_id', event.id);
+  if (countError) {
+    throw new Error(`No se pudo contar los anotados: ${countError.message}`);
+  }
   if ((count ?? 0) >= MAX_PARTICIPANTS) return { ok: false, code: 'event_full' };
 
   // Duplicados: comparación normalizada (sin acentos, minúsculas, espacios).

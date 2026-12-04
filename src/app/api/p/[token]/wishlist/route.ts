@@ -25,11 +25,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ to
 
   try {
     const supabase = getSupabaseAdmin();
-    const { data: rawParticipant } = await supabase
+    const { data: rawParticipant, error: lookupError } = await supabase
       .from('participants')
       .select('id')
       .eq('token', token)
       .maybeSingle();
+    if (lookupError) {
+      logServerError('PATCH /api/p/[token]/wishlist (lookup)', lookupError);
+      return fail(500, 'server_error');
+    }
     const participant = rawParticipant as { id: string } | null;
     if (!participant) return fail(404, 'not_found', 'Este link no parece válido.');
 
