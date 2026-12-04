@@ -1,5 +1,6 @@
 import { isAdminAuthenticated, isSameOrigin } from '@/lib/admin-auth';
 import { fail, logServerError, ok, readJsonBody } from '@/lib/api';
+import { generateInviteToken } from '@/lib/crypto';
 import { getSupabaseAdmin } from '@/lib/supabase';
 import { eventPatchSchema, uuidSchema } from '@/lib/validation';
 
@@ -20,20 +21,41 @@ export async function PATCH(
     return fail(400, 'bad_request', parsed.error.issues[0]?.message ?? 'Datos inválidos.');
   }
 
-  const updates = Object.fromEntries(
-    Object.entries(parsed.data).filter(([, value]) => value !== undefined),
+  const { regenerate_invite_token: regenerate, registration_open, ...metadata } = parsed.data;
+  const updates: Record<string, unknown> = Object.fromEntries(
+    Object.entries(metadata).filter(([, value]) => value !== undefined),
   );
-  if (Object.keys(updates).length === 0) {
-    return fail(400, 'bad_request', 'No hay nada que actualizar.');
+  if (registration_open !== undefined) {
+    updates.registration_open = registration_open;
   }
 
   try {
     const supabase = getSupabaseAdmin();
+
+    if (regenerate === true) {
+      // Renovar el link de inscripción: solo pre-sorteo.
+      const { data: rawEvent } = await supabase
+        .from('events')
+        .select('id, is_drawn')
+        .eq('id', id)
+        .maybeSingle();
+      const event = rawEvent as { id: string; is_drawn: boolean } | null;
+      if (!event) return fail(404, 'not_found', 'No encontramos ese evento.');
+      if (event.is_drawn) {
+        return fail(403, 'event_drawn', 'El sorteo ya se hizo: no se puede renovar el link de inscripción.');
+      }
+      updates.invite_token = generateInviteToken();
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return fail(400, 'bad_request', 'No hay nada que actualizar.');
+    }
+
     const { data, error } = await supabase
       .from('events')
       .update(updates)
       .eq('id', id)
-      .select('id, title, event_date, budget, notes, is_drawn')
+      .select('id, title, event_date, budget, notes, is_drawn, registration_open, invite_token')
       .maybeSingle();
 
     if (error) {

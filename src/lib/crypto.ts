@@ -11,6 +11,14 @@ export function generateParticipantToken(): string {
   return crypto.randomBytes(32).toString('base64url');
 }
 
+/**
+ * Token de invitación pública del evento (link /sumarse/...): 24 bytes,
+ * URL-safe. Lo genera siempre el servidor, nunca el cliente.
+ */
+export function generateInviteToken(): string {
+  return crypto.randomBytes(24).toString('base64url');
+}
+
 function encryptionKey(): Buffer {
   const { ENCRYPTION_KEY } = getServerEnv();
   // Validada en env.ts: exactamente 64 hex chars => 32 bytes.

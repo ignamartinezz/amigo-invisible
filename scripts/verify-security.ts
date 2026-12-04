@@ -20,7 +20,7 @@ process.env.ENCRYPTION_KEY = '0f'.repeat(32); // 64 hex chars = 32 bytes
 
 const { encryptAssignment, decryptAssignment } = await import('../src/lib/crypto.ts');
 const { cyclicAssignmentMap } = await import('../src/lib/draw.ts');
-const { participantCreateSchema, wishlistSchema } = await import('../src/lib/validation.ts');
+const { normalizeName, participantCreateSchema, wishlistSchema } = await import('../src/lib/validation.ts');
 
 let passed = 0;
 function pass(message: string): void {
@@ -28,7 +28,21 @@ function pass(message: string): void {
   console.log(`  ✔ ${message}`);
 }
 
-console.log('[1/4] Cifrado AES-256-GCM con AAD…');
+/** Recorre un directorio recolectando archivos .ts (para las auditorías). */
+async function collect(dir: string, files: string[] = []): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      await collect(full, files);
+    } else if (entry.isFile() && entry.name.endsWith('.ts')) {
+      files.push(full);
+    }
+  }
+  return files;
+}
+
+console.log('[1/5] Cifrado AES-256-GCM con AAD…');
 {
   const context = {
     eventId: '11111111-1111-4111-8111-111111111111',
@@ -69,7 +83,7 @@ console.log('[1/4] Cifrado AES-256-GCM con AAD…');
   pass('rechaza payloads malformados');
 }
 
-console.log('[2/4] Sorteo cíclico (Fisher-Yates con crypto.randomInt)…');
+console.log('[2/5] Sorteo cíclico (Fisher-Yates con crypto.randomInt)…');
 {
   for (const n of [3, 5, 12]) {
     let selfAssignments = 0;
@@ -93,7 +107,7 @@ console.log('[2/4] Sorteo cíclico (Fisher-Yates con crypto.randomInt)…');
   }
 }
 
-console.log('[3/4] Sanitización de URLs y teléfonos…');
+console.log('[3/5] Sanitización de URLs y teléfonos…');
 {
   const badJs = wishlistSchema.safeParse({
     wishlist_items: [{ id: 'x1', text: 'Pista válida', url: 'javascript:alert(1)' }],
@@ -140,24 +154,10 @@ console.log('[3/4] Sanitización de URLs y teléfonos…');
   pass('javascript:/data:/vbscript: rechazadas; https aceptado; teléfonos normalizados a dígitos');
 }
 
-console.log('[4/4] Auditoría estática Anti-Spoiler sobre src/app/api/admin…');
+console.log('[4/5] Auditoría estática Anti-Spoiler sobre src/app/api/admin…');
 {
   const adminDir = join(import.meta.dirname, '..', 'src', 'app', 'api', 'admin');
-  const files: string[] = [];
-
-  async function collect(dir: string): Promise<void> {
-    const entries = await readdir(dir, { withFileTypes: true });
-    for (const entry of entries) {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        await collect(full);
-      } else if (entry.isFile() && entry.name.endsWith('.ts')) {
-        files.push(full);
-      }
-    }
-  }
-
-  await collect(adminDir);
+  const files = await collect(adminDir);
   assert.ok(files.length >= 7, `se esperaban >= 7 archivos de rutas admin (hay ${files.length})`);
 
   const forbidden = ['decryptAssignment', 'assigned_to_encrypted', 'question_text', 'answer_text'];
@@ -176,4 +176,34 @@ console.log('[4/4] Auditoría estática Anti-Spoiler sobre src/app/api/admin…'
   );
 }
 
-console.log(`\n✅ Verificación completa: 4/4 suites en verde (${passed} checks).`);
+console.log('[5/5] Inscripción pública: auditoría de leak y normalización…');
+{
+  // Las rutas /api/join deben ser ciegas: ni claves de acceso, ni contactos,
+  // ni emparejamientos, ni textos de preguntas.
+  const joinDir = join(import.meta.dirname, '..', 'src', 'app', 'api', 'join');
+  const joinFiles = await collect(joinDir);
+  assert.ok(joinFiles.length >= 1, 'se esperaba al menos la ruta /api/join');
+
+  const leaks: string[] = [];
+  for (const file of joinFiles) {
+    const content = await readFile(file, 'utf8');
+    if (/\btoken\b|\bphone\b|assigned_to_encrypted|question_text|answer_text/i.test(content)) {
+      leaks.push(file);
+    }
+  }
+  assert.deepEqual(
+    leaks,
+    [],
+    'ningún archivo de /api/join puede tocar claves de acceso, contactos ni emparejamientos',
+  );
+  pass('rutas /api/join libres de token/phone/asignaciones/textos (la lógica vive en libs server-only)');
+
+  assert.equal(normalizeName('Martín'), normalizeName('  martin  '), 'duplicado con acento, mayúsculas y espacios');
+  assert.equal(normalizeName('Martín'), 'martin');
+  assert.equal(normalizeName('María  José'), normalizeName('maria josé'), 'duplicado multi-palabra');
+  assert.notEqual(normalizeName('Martín'), normalizeName('Martín Gómez'), 'agregar apellido no es duplicado');
+  assert.notEqual(normalizeName('Ana'), normalizeName('Beto'), 'nombres distintos');
+  pass('normalización detecta "Martín" == "  martin  " y distingue apellidos distintos');
+}
+
+console.log(`\n✅ Verificación completa: 5/5 suites en verde (${passed} checks).`);

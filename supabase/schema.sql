@@ -1,5 +1,8 @@
 create extension if not exists "pgcrypto";
 
+-- Esquema canónico. La migración de inscripción (invite_token /
+-- registration_open) ya está aplicada en producción; para una base nueva,
+-- este create table ya la incluye.
 create table if not exists events (
   id uuid primary key default gen_random_uuid(),
   title text not null,
@@ -7,6 +10,8 @@ create table if not exists events (
   budget text not null default '',
   notes text not null default '',
   is_drawn boolean not null default false,
+  invite_token text not null unique,
+  registration_open boolean not null default true,
   created_at timestamptz not null default now()
 );
 

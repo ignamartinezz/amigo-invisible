@@ -10,6 +10,8 @@ interface EventRow {
   budget: string;
   notes: string;
   is_drawn: boolean;
+  invite_token: string;
+  registration_open: boolean;
   created_at: string;
 }
 
@@ -34,7 +36,7 @@ export async function listEventsForAdmin(): Promise<AdminEvent[]> {
 
   const { data: events, error } = await supabase
     .from('events')
-    .select('id, title, event_date, budget, notes, is_drawn, created_at')
+    .select('id, title, event_date, budget, notes, is_drawn, invite_token, registration_open, created_at')
     .order('created_at', { ascending: false })
     .limit(100);
   if (error || !events) {
@@ -84,6 +86,8 @@ export async function listEventsForAdmin(): Promise<AdminEvent[]> {
       budget: event.budget ?? '',
       notes: event.notes ?? '',
       is_drawn: event.is_drawn,
+      invite_token: event.invite_token ?? '',
+      registration_open: event.registration_open ?? true,
       created_at: event.created_at,
       participants: sanitized,
     };

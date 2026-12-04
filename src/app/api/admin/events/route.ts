@@ -1,6 +1,7 @@
 import { isAdminAuthenticated, isSameOrigin } from '@/lib/admin-auth';
 import { listEventsForAdmin } from '@/lib/admin-queries';
 import { fail, logServerError, ok, readJsonBody } from '@/lib/api';
+import { generateInviteToken } from '@/lib/crypto';
 import { getSupabaseAdmin } from '@/lib/supabase';
 import { eventCreateSchema } from '@/lib/validation';
 
@@ -36,8 +37,9 @@ export async function POST(request: Request) {
         event_date: parsed.data.event_date,
         budget: parsed.data.budget,
         notes: parsed.data.notes,
+        invite_token: generateInviteToken(),
       })
-      .select('id, title, event_date, budget, notes, is_drawn, created_at')
+      .select('id, title, event_date, budget, notes, is_drawn, registration_open, invite_token, created_at')
       .single();
 
     if (error || !data) {

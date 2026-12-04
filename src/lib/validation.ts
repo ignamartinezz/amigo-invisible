@@ -21,7 +21,13 @@ export const eventCreateSchema = z.object({
   notes: z.string().trim().max(500, 'Las notas: máximo 500 caracteres.').default(''),
 });
 
-export const eventPatchSchema = eventCreateSchema.partial();
+export const eventPatchSchema = eventCreateSchema
+  .partial()
+  .extend({
+    registration_open: z.boolean().optional(),
+    // No es una columna: pide al servidor regenerar el link de inscripción.
+    regenerate_invite_token: z.boolean().optional(),
+  });
 
 /**
  * Teléfonos: se limpia dejando solo dígitos (máx. 16). Vacío o ausente => null.
@@ -38,6 +44,35 @@ export const participantCreateSchema = z.object({
   name: trimmedText(80, 'El nombre'),
   phone: phoneSchema,
 });
+
+/**
+ * Autoinscripción pública (/sumarse): name obligatorio y WhatsApp opcional.
+ */
+export const joinCreateSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'El nombre tiene que tener al menos 2 caracteres.')
+    .max(60, 'Máximo 60 caracteres.'),
+  phone: phoneSchema,
+});
+
+/** Tokens de invitación pública de eventos: base64url de 24 bytes (32 chars). */
+export const inviteTokenSchema = z.string().trim().min(20, 'Link inválido.').max(200, 'Link inválido.');
+
+/**
+ * Normalización de nombres para detectar duplicados al anotarse:
+ * sin acentos, en minúsculas y con espacios colapsados.
+ * "Martín" === "  martin  " === "MARTIN", pero ≠ "Martín Gómez".
+ */
+export function normalizeName(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 /**
  * URLs de wishlist: solo http/https (bloquea javascript:, data:, vbscript:).

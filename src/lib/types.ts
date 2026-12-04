@@ -67,8 +67,25 @@ export interface AdminEvent {
   budget: string;
   notes: string;
   is_drawn: boolean;
+  invite_token: string;
+  registration_open: boolean;
   created_at: string;
   participants: AdminParticipant[];
+}
+
+/** Estado público de un evento por su link de invitación (/sumarse). */
+export interface JoinEventPayload {
+  event: {
+    title: string;
+    event_date: string;
+    budget: string;
+    notes: string;
+    is_drawn: boolean;
+    registration_open: boolean;
+  };
+  registered_names: string[];
+  participant_count: number;
+  max_participants: number;
 }
 
 export interface ApiError {

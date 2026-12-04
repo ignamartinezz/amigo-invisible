@@ -19,6 +19,8 @@ src/
     p/[token]/page.tsx            # Link secreto del participante
     api/admin/                    # Route handlers del organizador
     api/p/[token]/                # Route handlers del participante
+    api/join/[inviteToken]/       # Inscripción pública por link (sin datos sensibles)
+    sumarse/[inviteToken]/page.tsx # Pantalla pública: anotate y anotá a tu familia
   components/
     GiftMascot.tsx                # Mascota SVG (idle/happy/detective/shrug)
     ChristmasCountdown.tsx        # Contador en vivo hasta Navidad (25/12, hora Argentina)

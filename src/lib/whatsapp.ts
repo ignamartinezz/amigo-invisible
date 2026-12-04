@@ -29,3 +29,11 @@ export function inviteMessage(name: string, eventTitle: string, url: string): st
 export function questionPingMessage(name: string, url: string): string {
   return `¡Hola ${name}! 🕵️‍♂️ Tu Amigo Invisible te dejó una pregunta anónima. Entrá a tu link secreto para responderla: ${url}`;
 }
+
+export function joinLink(inviteToken: string): string {
+  return `${appBaseUrl()}/sumarse/${inviteToken}`;
+}
+
+export function joinMessage(eventTitle: string, url: string): string {
+  return `¡Hola familia! 🎄 Ya armé el Amigo Invisible (${eventTitle}). Entren a este link para anotarse (y pueden anotar a otros familiares que no usen el celu): ${url}`;
+}

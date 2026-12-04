@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { Dices, Link2, LoaderCircle, MessageCircle, Plus, Trash2, X } from 'lucide-react';
+import { Dices, Link2, LoaderCircle, MessageCircle, Pencil, Plus, Trash2, X } from 'lucide-react';
 
 import GiftMascot from '@/components/GiftMascot';
 import { apiCall } from '@/lib/client-api';
 import type { AdminEvent, AdminParticipant } from '@/lib/types';
-import { inviteMessage, participantLink, questionPingMessage, whatsappUrl } from '@/lib/whatsapp';
+import { inviteMessage, joinLink, joinMessage, participantLink, questionPingMessage, whatsappUrl } from '@/lib/whatsapp';
 
 const ICON_PROPS = { strokeWidth: 2.5 } as const;
 
@@ -25,6 +25,13 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
   const [confirmDraw, setConfirmDraw] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [confirmRenew, setConfirmRenew] = useState(false);
+  const [editingParticipant, setEditingParticipant] = useState<AdminParticipant | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const total = event.participants.length;
   const revealed = event.participants.filter((participant) => participant.has_revealed).length;
@@ -74,6 +81,80 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
     }
   };
 
+  const handleToggleRegistration = async () => {
+    if (inviteBusy) return;
+    setInviteBusy(true);
+    const result = await apiCall(`/api/admin/events/${event.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ registration_open: !event.registration_open }),
+    });
+    setInviteBusy(false);
+    if (result.ok) {
+      await onRefresh();
+      showToast(event.registration_open ? 'Inscripción pausada ⏸️' : '¡Inscripción abierta! 🟢');
+    } else {
+      showToast(result.errorMessage ?? 'No se pudo cambiar el estado de la inscripción.');
+    }
+  };
+
+  const handleRegenerateInvite = async () => {
+    if (inviteBusy) return;
+    setInviteBusy(true);
+    const result = await apiCall(`/api/admin/events/${event.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ regenerate_invite_token: true }),
+    });
+    setInviteBusy(false);
+    setConfirmRenew(false);
+    if (result.ok) {
+      await onRefresh();
+      showToast(
+        event.invite_token
+          ? '¡Link renovado! Compartí el nuevo.'
+          : '¡Link generado! Compartilo con la familia.',
+      );
+    } else {
+      showToast(result.errorMessage ?? 'No se pudo renovar el link.');
+    }
+  };
+
+  const copyJoinLink = async () => {
+    try {
+      await navigator.clipboard.writeText(joinLink(event.invite_token));
+      showToast('¡Link de inscripción copiado!');
+    } catch {
+      showToast('No pudimos copiar el link. Probá de nuevo.');
+    }
+  };
+
+  const openEdit = (participant: AdminParticipant) => {
+    setEditingParticipant(participant);
+    setEditName(participant.name);
+    setEditPhone(participant.phone ?? '');
+    setEditError(null);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingParticipant || savingEdit || !editName.trim()) return;
+    setSavingEdit(true);
+    setEditError(null);
+    const result = await apiCall(`/api/admin/participants/${editingParticipant.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: editName.trim(), phone: editPhone.trim() }),
+    });
+    setSavingEdit(false);
+    if (result.ok) {
+      setEditingParticipant(null);
+      await onRefresh();
+      showToast('¡Participante actualizado!');
+    } else {
+      setEditError(result.errorMessage ?? 'No se pudo actualizar.');
+    }
+  };
+
   const handleDraw = async () => {
     if (drawing) return;
     setDrawing(true);
@@ -111,6 +192,67 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
 
       {!event.is_drawn ? (
         <>
+          <div className="pasito-card mt-4 bg-sunny-soft px-5 py-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-display font-bold">📩 Link para que se anote la familia</p>
+              <span
+                className={`pasito-chip ${event.registration_open ? 'bg-mint-soft' : 'bg-lilac-soft'}`}
+              >
+                {event.registration_open ? 'Inscripción abierta 🟢' : 'Inscripción pausada ⏸️'}
+              </span>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {event.invite_token ? (
+                <>
+                  <a
+                    href={whatsappUrl(null, joinMessage(event.title, joinLink(event.invite_token)))}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    className="pasito-btn pasito-btn-sm pasito-btn-mint"
+                  >
+                    <MessageCircle {...ICON_PROPS} className="h-4 w-4" /> Compartir en grupo de WhatsApp
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => void copyJoinLink()}
+                    className="pasito-btn pasito-btn-sm"
+                  >
+                    <Link2 {...ICON_PROPS} className="h-4 w-4" /> Copiar link
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRenew(true)}
+                    className="pasito-btn pasito-btn-sm"
+                  >
+                    Renovar link
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void handleRegenerateInvite()}
+                  disabled={inviteBusy}
+                  className="pasito-btn pasito-btn-sm pasito-btn-mint"
+                >
+                  <Plus {...ICON_PROPS} className="h-4 w-4" /> Generar link de inscripción
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void handleToggleRegistration()}
+                disabled={inviteBusy}
+                className="pasito-btn pasito-btn-sm"
+              >
+                {event.registration_open ? 'Pausar inscripción' : 'Abrir inscripción'}
+              </button>
+            </div>
+            {event.invite_token && (
+              <p className="mt-2 break-all rounded-xl bg-cream px-2 py-1 text-[11px] font-bold text-ink-soft">
+                {joinLink(event.invite_token)}
+              </p>
+            )}
+          </div>
+
           <div className="pasito-card mt-4 px-5 py-5">
             <p className="font-display font-bold">Agregar participante</p>
             <div className="mt-3 space-y-3">
@@ -167,6 +309,14 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
                       {participant.phone && <p className="text-xs text-ink-soft">📱 {participant.phone}</p>}
                     </div>
                     <div className="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(participant)}
+                        className="pasito-btn pasito-btn-sm"
+                        aria-label={`Editar a ${participant.name}`}
+                      >
+                        <Pencil {...ICON_PROPS} className="h-4 w-4" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => void copyLink(participant)}
@@ -279,6 +429,76 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
             })}
           </ul>
         </>
+      )}
+
+      {editingParticipant && (
+        <div
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="pasito-card badge-pop w-full max-w-sm px-5 py-5">
+            <h3 className="font-display text-lg font-bold">Editar a {editingParticipant.name}</h3>
+            <div className="mt-3 space-y-3">
+              <input
+                className="pasito-input"
+                placeholder="Nombre y apellido"
+                value={editName}
+                onChange={(changeEvent) => setEditName(changeEvent.target.value)}
+                maxLength={80}
+              />
+              <input
+                className="pasito-input"
+                placeholder="WhatsApp (opcional, ej.: 5491122334455)"
+                value={editPhone}
+                onChange={(changeEvent) => setEditPhone(changeEvent.target.value)}
+                maxLength={40}
+                inputMode="tel"
+              />
+              {editError && <p className="text-sm font-bold text-coral">{editError}</p>}
+              <button
+                type="button"
+                onClick={() => void handleSaveEdit()}
+                disabled={savingEdit || !editName.trim()}
+                className="pasito-btn pasito-btn-coral w-full"
+              >
+                {savingEdit ? <LoaderCircle {...ICON_PROPS} className="h-5 w-5 animate-spin" /> : null}
+                {savingEdit ? 'Guardando…' : 'Guardar cambios'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmRenew && (
+        <div
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="pasito-card badge-pop w-full max-w-sm px-5 py-5 text-center">
+            <h3 className="font-display text-lg font-bold">¿Renovar el link de inscripción?</h3>
+            <p className="mt-2 text-sm text-ink-soft">
+              El link actual deja de funcionar. Ideal si el enlace se compartió en un chat equivocado.
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button type="button" onClick={() => setConfirmRenew(false)} className="pasito-btn flex-1">
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleRegenerateInvite()}
+                disabled={inviteBusy}
+                className="pasito-btn pasito-btn-coral flex-1"
+              >
+                {inviteBusy ? (
+                  <LoaderCircle {...ICON_PROPS} className="h-5 w-5 animate-spin" />
+                ) : null}
+                Sí, renovar
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {confirmDraw && (
