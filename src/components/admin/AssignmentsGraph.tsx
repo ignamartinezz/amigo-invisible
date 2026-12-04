@@ -2,8 +2,21 @@
 
 import type { AssignmentPair } from '@/lib/types';
 
-const NODE_FILLS = ['#FFF0F0', '#E6FAF8', '#FFF9E6', '#F3EEFF'];
-const EDGE_COLOR = '#FF5C5C';
+/** Color por participante: relleno pastel (nodo) + acento (flecha, dot, fila). */
+const PARTICIPANT_COLORS = [
+  { fill: '#FFF0F0', accent: '#FF5C5C' }, // coral
+  { fill: '#E6FAF8', accent: '#2EC4B6' }, // menta
+  { fill: '#FFF9E6', accent: '#F0B429' }, // amarillo
+  { fill: '#F3EEFF', accent: '#A78BFA' }, // lila
+  { fill: '#EAF4FF', accent: '#5CA9FF' }, // celeste
+  { fill: '#FFF3E8', accent: '#FF9F5C' }, // naranja
+  { fill: '#FFEFF6', accent: '#FF7EB6' }, // rosa
+  { fill: '#EDF7E6', accent: '#77B255' }, // verde
+] as const;
+
+function colorFor(index: number): (typeof PARTICIPANT_COLORS)[number] {
+  return PARTICIPANT_COLORS[index % PARTICIPANT_COLORS.length];
+}
 
 interface NodePos {
   x: number;
@@ -23,7 +36,7 @@ function shorten(name: string, max = 18): string {
 /** Píldora de rótulo: borde grueso + relleno de superficie (estilo chip Pasito). */
 function labelPill(name: string): { text: string; width: number; height: number } {
   const text = shorten(name);
-  const width = Math.min(196, text.length * 10 + 22);
+  const width = Math.min(214, text.length * 10 + 40); // +18: espacio para el dot de color
   return { text, width, height: 30 };
 }
 
@@ -90,17 +103,20 @@ export default function AssignmentsGraph({ pairs }: AssignmentsGraphProps) {
           aria-label="Grafo de emparejamientos: cada flecha indica quién le regala a quién"
         >
           <defs>
-            <marker
-              id="pasito-arrow"
-              viewBox="0 0 10 10"
-              refX="8.5"
-              refY="5"
-              markerWidth={n > 16 ? 4.5 : 6.5}
-              markerHeight={n > 16 ? 4.5 : 6.5}
-              orient="auto"
-            >
-              <path d="M0 0 L10 5 L0 10 z" fill={EDGE_COLOR} />
-            </marker>
+            {PARTICIPANT_COLORS.map((color, colorIndex) => (
+              <marker
+                key={`arrow-${colorIndex}`}
+                id={`pasito-arrow-${colorIndex}`}
+                viewBox="0 0 10 10"
+                refX="8.5"
+                refY="5"
+                markerWidth={n > 16 ? 4.5 : 6.5}
+                markerHeight={n > 16 ? 4.5 : 6.5}
+                orient="auto"
+              >
+                <path d="M0 0 L10 5 L0 10 z" fill={color.accent} />
+              </marker>
+            ))}
           </defs>
 
           {n <= 12 && (
@@ -111,16 +127,18 @@ export default function AssignmentsGraph({ pairs }: AssignmentsGraphProps) {
 
           {pairs.map((pair) => {
             const edge = edgeFor(pair);
+            const giverIndex = indexByName.get(pair.giver) ?? 0;
+            const color = colorFor(giverIndex);
             return (
               <path
                 key={`edge-${pair.giver}-${pair.target}`}
                 d={`M ${edge.sx.toFixed(1)} ${edge.sy.toFixed(1)} Q ${edge.cxp.toFixed(1)} ${edge.cyp.toFixed(1)} ${edge.ex.toFixed(1)} ${edge.ey.toFixed(1)}`}
                 fill="none"
-                stroke={EDGE_COLOR}
+                stroke={color.accent}
                 strokeWidth={n > 16 ? 2 : 3.5}
                 strokeLinecap="round"
                 opacity={0.9}
-                markerEnd="url(#pasito-arrow)"
+                markerEnd={`url(#pasito-arrow-${giverIndex % PARTICIPANT_COLORS.length})`}
               />
             );
           })}
@@ -141,7 +159,7 @@ export default function AssignmentsGraph({ pairs }: AssignmentsGraphProps) {
                   cx={node.x}
                   cy={node.y}
                   r={nodeR}
-                  fill={NODE_FILLS[index % 4]}
+                  fill={colorFor(index).fill}
                   strokeWidth={3}
                   style={{ stroke: 'var(--p-line)' }}
                 />
@@ -166,8 +184,16 @@ export default function AssignmentsGraph({ pairs }: AssignmentsGraphProps) {
                     strokeWidth={2.5}
                     style={{ fill: 'var(--p-surface)', stroke: 'var(--p-line)' }}
                   />
+                  <circle
+                    cx={labelX - pill.width / 2 + 14}
+                    cy={labelY}
+                    r={5}
+                    fill={colorFor(index).accent}
+                    strokeWidth={2}
+                    style={{ stroke: 'var(--p-line)' }}
+                  />
                   <text
-                    x={labelX}
+                    x={labelX + 7}
                     y={labelY}
                     textAnchor="middle"
                     dominantBaseline="central"
@@ -185,19 +211,35 @@ export default function AssignmentsGraph({ pairs }: AssignmentsGraphProps) {
       </div>
 
       <ul className="mt-4 space-y-2">
-        {pairs.map((pair) => (
-          <li
-            key={`row-${pair.giver}-${pair.target}`}
-            className="flex flex-wrap items-center gap-2 rounded-2xl border-2 border-ink bg-cream px-3 py-2 text-sm"
-          >
-            <span className="font-bold">{pair.giver}</span>
-            <span className="font-extrabold text-coral">🎁 →</span>
-            <span className="font-bold">{pair.target}</span>
-            {pair.has_revealed && (
-              <span className="pasito-chip ml-auto shrink-0 bg-mint-soft">Ya espió ✅</span>
-            )}
-          </li>
-        ))}
+        {pairs.map((pair) => {
+          const giverColor = colorFor(indexByName.get(pair.giver) ?? 0);
+          const targetColor = colorFor(indexByName.get(pair.target) ?? 0);
+          return (
+            <li
+              key={`row-${pair.giver}-${pair.target}`}
+              className="flex flex-wrap items-center gap-2 rounded-2xl border-2 border-ink bg-cream px-3 py-2 text-sm"
+            >
+              <span
+                aria-hidden
+                className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border-2 border-ink"
+                style={{ backgroundColor: giverColor.accent }}
+              />
+              <span className="font-bold">{pair.giver}</span>
+              <span className="font-extrabold" style={{ color: giverColor.accent }}>
+                🎁 →
+              </span>
+              <span className="font-bold">{pair.target}</span>
+              <span
+                aria-hidden
+                className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border-2 border-ink"
+                style={{ backgroundColor: targetColor.accent }}
+              />
+              {pair.has_revealed && (
+                <span className="pasito-chip ml-auto shrink-0 bg-mint-soft">Ya espió ✅</span>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
