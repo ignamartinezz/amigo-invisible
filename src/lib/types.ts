@@ -88,6 +88,13 @@ export interface JoinEventPayload {
   max_participants: number;
 }
 
+/** Vista privilegiada del organizador (solo post-sorteo). */
+export interface AssignmentPair {
+  giver: string;
+  target: string;
+  has_revealed: boolean;
+}
+
 export interface ApiError {
   error: string;
   message: string;

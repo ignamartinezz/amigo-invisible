@@ -176,8 +176,25 @@ console.log('[4/5] Auditoría estática Anti-Spoiler sobre src/app/api/admin…'
     }
   }
   assert.deepEqual(violations, [], 'ningún archivo admin debe exponer datos prohibidos');
+
+  // Excepción explícita (decisión del dueño del producto): la vista
+  // privilegiada de emparejamientos vive SOLO en su endpoint dedicado;
+  // ninguna otra ruta admin puede consultarla.
+  const unauthorizedImporters: string[] = [];
+  for (const file of files) {
+    if (file.includes('assignments')) continue;
+    const content = await readFile(file, 'utf8');
+    if (content.includes('assignments-queries')) {
+      unauthorizedImporters.push(file);
+    }
+  }
+  assert.deepEqual(
+    unauthorizedImporters,
+    [],
+    'solo la ruta /assignments puede consultar los emparejamientos descifrados',
+  );
   pass(
-    `${files.length} archivos auditados: sin decryptAssignment, sin assigned_to_encrypted y sin textos de preguntas/respuestas`,
+    `${files.length} archivos auditados: sin datos prohibidos y emparejamientos solo desde su endpoint explícito`,
   );
 }
 

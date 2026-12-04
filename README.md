@@ -28,6 +28,7 @@ src/
     ThemeToggle.tsx               # Botón día/noche estilo Pasito
     admin/AdminApp.tsx            # Login + eventos + CRUD
     admin/EventDetail.tsx         # Participantes, sorteo, acciones WhatsApp
+    admin/AssignmentsGraph.tsx    # Grafo circular "quién → quién" (vista del organizador)
     participant/ParticipantApp.tsx# Destapar, pistas del asignado, preguntas ninja
     participant/HintsTab.tsx      # Bandeja de preguntas + editor de wishlist
   lib/
@@ -103,7 +104,7 @@ git push origin main
 - **Aislamiento server-only:** `env.ts`, `supabase.ts`, `crypto.ts`, `admin-auth.ts` importan `server-only`; nunca hay clientes Supabase en el navegador.
 - **Emparejamientos cifrados:** cada asignación se guarda como `v1:iv:tag:cipher` con AES-256-GCM y **AAD `eventId:giverId`**: un ciphertext copiado a otra fila/evento no descifra. El destino se descifra solo en memoria al servirlo.
 - **Tokens de 256 bits** (`randomBytes(32).base64url`) y `Referrer-Policy: no-referrer` para que el link secreto no se filtre en el header `Referer` al visitar wishlist externas.
-- **Admin ciego:** ningún endpoint de `/api/admin/*` devuelve `assigned_to_encrypted`, destinos descifrados ni textos de preguntas/respuestas; solo conteos numéricos.
+- **Admin ciego por defecto:** ningún endpoint devuelve `assigned_to_encrypted`, destinos descifrados ni textos de preguntas/respuestas — con una excepción explícita pedida por el dueño del producto: `GET /api/admin/events/[id]/assignments` (sesión de organizador, solo post-sorteo) descifra los emparejamientos en memoria para el grafo "Quién → quién" del panel.
 - **Login endurecido:** SHA-256 + `timingSafeEqual` (sin filtrar el largo), rate limit 10 intentos/15 min por IP, demora artificial de 400 ms en fallos, cookie de sesión HMAC-SHA256 de 24 h (`httpOnly`, `sameSite: lax`, `secure` en producción) y chequeo CSRF por `Origin` en todas las mutaciones.
 - **Sorteo a prueba de carreras:** Fisher-Yates con `crypto.randomInt`, ciclo único (sin auto-asignaciones ni pares cerrados), y claim atómico (`update ... where is_drawn = false`) que impide el doble sorteo.
 - **Anti-bots de WhatsApp:** `has_revealed` **nunca** se marca en un GET; únicamente vía `POST /api/p/[token]/reveal` al tocar el botón.

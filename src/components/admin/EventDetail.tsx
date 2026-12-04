@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import { Dices, Link2, LoaderCircle, MessageCircle, Pencil, Plus, Trash2, X } from 'lucide-react';
 
+import AssignmentsGraph from '@/components/admin/AssignmentsGraph';
 import GiftMascot from '@/components/GiftMascot';
 import { apiCall } from '@/lib/client-api';
-import type { AdminEvent, AdminParticipant } from '@/lib/types';
+import type { AdminEvent, AdminParticipant, AssignmentPair } from '@/lib/types';
 import { inviteMessage, joinLink, joinMessage, participantLink, questionPingMessage, whatsappUrl } from '@/lib/whatsapp';
 
 const ICON_PROPS = { strokeWidth: 2.5 } as const;
@@ -152,6 +153,28 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
       showToast('¡Participante actualizado!');
     } else {
       setEditError(result.errorMessage ?? 'No se pudo actualizar.');
+    }
+  };
+
+  const [viewTab, setViewTab] = useState<'board' | 'graph'>('board');
+  const [pairs, setPairs] = useState<AssignmentPair[] | null>(null);
+  const [pairsError, setPairsError] = useState<string | null>(null);
+  const [loadingPairs, setLoadingPairs] = useState(false);
+
+  const openGraphTab = async () => {
+    setViewTab('graph');
+    if (pairs !== null || loadingPairs) return;
+    setLoadingPairs(true);
+    setPairsError(null);
+    const result = await apiCall<{ pairs: AssignmentPair[] }>(
+      `/api/admin/events/${event.id}/assignments`,
+    );
+    setLoadingPairs(false);
+    const data = result.data;
+    if (result.ok && data) {
+      setPairs(data.pairs);
+    } else {
+      setPairsError(result.errorMessage ?? 'No se pudo leer los emparejamientos.');
     }
   };
 
@@ -362,7 +385,26 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
         </>
       ) : (
         <>
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setViewTab('board')}
+              className={`pasito-btn ${viewTab === 'board' ? 'bg-coral-soft' : ''}`}
+            >
+              📋 Tablero
+            </button>
+            <button
+              type="button"
+              onClick={() => void openGraphTab()}
+              className={`pasito-btn ${viewTab === 'graph' ? 'bg-lilac-soft' : ''}`}
+            >
+              🔗 Quién → quién
+            </button>
+          </div>
+
+          {viewTab === 'board' ? (
+            <>
+              <div className="mt-4 flex flex-wrap gap-2">
             <span className="pasito-chip bg-coral-soft">
               👀 {revealed}/{total} ya espiaron
             </span>
@@ -427,7 +469,24 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
                 </li>
               );
             })}
-          </ul>
+              </ul>
+            </>
+          ) : (
+            <div className="pasito-card mt-4 px-4 py-4">
+              <p className="font-display text-lg font-bold">🔗 Quién le regala a quién</p>
+              <p className="mt-1 text-xs font-bold text-ink-soft">
+                👀 Vista solo del organizador: acá se rompe tu propia sorpresa. No la compartas ni la
+                dejes abierta con curiosos cerca.
+              </p>
+              {loadingPairs && (
+                <div className="mt-4 flex justify-center">
+                  <LoaderCircle {...ICON_PROPS} className="h-8 w-8 animate-spin text-ink-soft" />
+                </div>
+              )}
+              {pairsError && <p className="mt-3 text-sm font-bold text-coral">{pairsError}</p>}
+              {pairs && <AssignmentsGraph pairs={pairs} />}
+            </div>
+          )}
         </>
       )}
 
