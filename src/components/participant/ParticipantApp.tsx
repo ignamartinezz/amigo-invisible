@@ -182,9 +182,9 @@ export default function ParticipantApp({ token }: { token: string }) {
           <ThemeToggle />
         </div>
         <div className="mt-2 flex flex-wrap gap-2">
-          <span className="pasito-chip bg-coral-soft">🎁 {event.title}</span>
-          {event.event_date && <span className="pasito-chip">📅 {event.event_date}</span>}
-          {event.budget && <span className="pasito-chip">💰 {event.budget}</span>}
+          <span className="pasito-chip pasito-chip-data bg-coral-soft">🎁 {event.title}</span>
+          {event.event_date && <span className="pasito-chip pasito-chip-data">📅 {event.event_date}</span>}
+          {event.budget && <span className="pasito-chip pasito-chip-data">💰 {event.budget}</span>}
         </div>
       </header>
 

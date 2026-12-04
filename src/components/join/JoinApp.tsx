@@ -139,8 +139,8 @@ export default function JoinApp({ inviteToken }: { inviteToken: string }) {
       </div>
       <h1 className="font-display mt-2 break-words text-center text-3xl font-bold">{event.title}</h1>
       <div className="mt-3 flex flex-wrap justify-center gap-2">
-        {event.event_date && <span className="pasito-chip">📅 {event.event_date}</span>}
-        {event.budget && <span className="pasito-chip">💰 {event.budget}</span>}
+        {event.event_date && <span className="pasito-chip pasito-chip-data">📅 {event.event_date}</span>}
+        {event.budget && <span className="pasito-chip pasito-chip-data">💰 {event.budget}</span>}
         <span className="pasito-chip bg-lilac-soft">👥 {participant_count}/50 anotados</span>
       </div>
       {event.notes && <p className="pasito-card bg-cream mt-3 px-4 py-3 text-sm">{event.notes}</p>}

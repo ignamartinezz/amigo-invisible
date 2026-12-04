@@ -203,8 +203,8 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
 
       <h2 className="font-display mt-4 text-2xl font-bold">{event.title}</h2>
       <div className="mt-2 flex flex-wrap gap-2">
-        {event.event_date && <span className="pasito-chip">📅 {event.event_date}</span>}
-        {event.budget && <span className="pasito-chip">💰 {event.budget}</span>}
+        {event.event_date && <span className="pasito-chip pasito-chip-data">📅 {event.event_date}</span>}
+        {event.budget && <span className="pasito-chip pasito-chip-data">💰 {event.budget}</span>}
         {event.is_drawn ? (
           <span className="pasito-chip bg-mint-soft">🎲 Sorteado</span>
         ) : (

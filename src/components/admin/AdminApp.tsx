@@ -359,7 +359,7 @@ export default function AdminApp() {
                   <button type="button" onClick={() => setSelectedId(event.id)} className="block w-full text-left">
                     <p className="font-display text-lg font-bold">{event.title}</p>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {event.event_date && <span className="pasito-chip">📅 {event.event_date}</span>}
+                      {event.event_date && <span className="pasito-chip pasito-chip-data">📅 {event.event_date}</span>}
                       <span className="pasito-chip">👥 {event.participants.length}</span>
                       {event.is_drawn ? (
                         <span className="pasito-chip bg-mint-soft">🎲 Sorteado</span>

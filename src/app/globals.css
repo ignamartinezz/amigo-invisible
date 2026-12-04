@@ -154,6 +154,13 @@
     white-space: nowrap;
   }
 
+  /* Chip con datos largos (fecha, presupuesto, título): se adapta al contenido */
+  .pasito-chip-data {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+
   /* Input */
   .pasito-input {
     width: 100%;
