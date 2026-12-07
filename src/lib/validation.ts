@@ -7,6 +7,33 @@ import { z } from 'zod';
 
 export const uuidSchema = z.uuid('Tiene que ser un id válido.');
 
+/* ============================ Muro de estados anónimos ============================ */
+
+/** Moods de publicación (6 chips). Default: curioso 👀. */
+export const statusMoodSchema = z.enum(['👀', '🎁', '😂', '🎄', '🔥', '🤫']).default('👀');
+
+/** Emojis tocables de la barra de reacciones. */
+export const statusEmojiSchema = z.enum(['😂', '👀', '🔥', '🎁']);
+
+export const statusActionSchema = z.enum(['add', 'remove']);
+
+/** Texto del estado: 2 a 180 caracteres, recortado. */
+export const statusContentSchema = z
+  .string()
+  .trim()
+  .min(2, 'El estado tiene que tener al menos 2 caracteres.')
+  .max(180, 'El estado: máximo 180 caracteres.');
+
+export const statusCreateSchema = z.object({
+  content: statusContentSchema,
+  mood: statusMoodSchema,
+});
+
+export const statusReactSchema = z.object({
+  emoji: statusEmojiSchema,
+  action: statusActionSchema,
+});
+
 /** Pre-arreglo del organizador: dador y destino del evento. */
 export const prearrangementCreateSchema = z.object({
   giver_id: uuidSchema,

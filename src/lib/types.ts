@@ -104,6 +104,22 @@ export interface AdminPrearrangement {
   target_name: string;
 }
 
+/**
+ * Estado anónimo del muro (tabla event_statuses). Anonimato estructural:
+ * no existe columna de autor ni de quien reacciona, y el payload del API
+ * tampoco los lleva. `reactions` son conteos por emoji (jsonb).
+ */
+export type EventStatusMood = '👀' | '🎁' | '😂' | '🎄' | '🔥' | '🤫';
+export type StatusReactionEmoji = '😂' | '👀' | '🔥' | '🎁';
+
+export interface EventStatus {
+  id: string;
+  content: string;
+  mood: EventStatusMood;
+  reactions: Partial<Record<StatusReactionEmoji, number>>;
+  created_at: string;
+}
+
 export interface ApiError {
   error: string;
   message: string;

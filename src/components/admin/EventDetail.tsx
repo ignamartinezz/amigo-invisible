@@ -6,7 +6,13 @@ import { Dices, Link2, LoaderCircle, MessageCircle, Pencil, Plus, Trash2, X } fr
 import AssignmentsGraph from '@/components/admin/AssignmentsGraph';
 import GiftMascot from '@/components/GiftMascot';
 import { apiCall } from '@/lib/client-api';
-import type { AdminEvent, AdminParticipant, AdminPrearrangement, AssignmentPair } from '@/lib/types';
+import type {
+  AdminEvent,
+  AdminParticipant,
+  AdminPrearrangement,
+  AssignmentPair,
+  EventStatus,
+} from '@/lib/types';
 import { inviteMessage, joinLink, joinMessage, participantLink, questionPingMessage, whatsappUrl } from '@/lib/whatsapp';
 
 const ICON_PROPS = { strokeWidth: 2.5 } as const;
@@ -242,6 +248,52 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
     }
   };
 
+  // ==================== Muro de estados anónimos (moderación) ====================
+  const [muroOpen, setMuroOpen] = useState(false);
+  const [muroLoaded, setMuroLoaded] = useState(false);
+  const [muroBusy, setMuroBusy] = useState(false);
+  const [muroError, setMuroError] = useState<string | null>(null);
+  const [muroTableMissing, setMuroTableMissing] = useState(false);
+  const [muro, setMuro] = useState<EventStatus[]>([]);
+  const [muroConfirmId, setMuroConfirmId] = useState<string | null>(null);
+
+  const refreshMuro = async () => {
+    setMuroBusy(true);
+    setMuroError(null);
+    const result = await apiCall<{ statuses: EventStatus[] }>(
+      `/api/admin/events/${event.id}/statuses`,
+    );
+    setMuroBusy(false);
+    if (result.ok && result.data) {
+      setMuro(result.data.statuses);
+      setMuroTableMissing(false);
+      setMuroLoaded(true);
+    } else {
+      setMuroTableMissing(result.status === 503);
+      setMuroError(result.errorMessage ?? 'No se pudo leer el muro de estados.');
+    }
+  };
+
+  const toggleMuro = async () => {
+    const next = !muroOpen;
+    setMuroOpen(next);
+    if (next && !muroLoaded) await refreshMuro();
+  };
+
+  const handleBorrarEstado = async (status: EventStatus) => {
+    if (muroBusy) return;
+    setMuroBusy(true);
+    setMuroError(null);
+    const result = await apiCall(`/api/admin/statuses/${status.id}`, { method: 'DELETE' });
+    setMuroBusy(false);
+    setMuroConfirmId(null);
+    if (result.ok) {
+      setMuro((prev) => prev.filter((item) => item.id !== status.id));
+    } else {
+      setMuroError(result.errorMessage ?? 'No se pudo borrar el estado.');
+    }
+  };
+
   const handleDraw = async () => {
     if (drawing) return;
     setDrawing(true);
@@ -276,6 +328,83 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
         )}
       </div>
       {event.notes && <p className="pasito-card bg-cream mt-3 px-4 py-3 text-sm">{event.notes}</p>}
+
+      {/* Muro de estados anónimos: público y anónimo, visible antes y después del sorteo */}
+      <div className="pasito-card mt-4 px-5 py-4">
+        <button
+          type="button"
+          onClick={() => void toggleMuro()}
+          className="flex w-full items-center justify-between gap-2 text-left"
+        >
+          <span className="font-display font-bold">
+            📣 Muro de estados anónimos {muroLoaded && muro.length > 0 && `(${muro.length})`}
+          </span>
+          <span className="text-xs font-bold text-ink-soft">{muroOpen ? 'ocultar ▲' : 'ver ▼'}</span>
+        </button>
+        {muroOpen && (
+          <div className="mt-3">
+            <p className="text-sm text-ink-soft">
+              Mensajes que la familia publicó anónimamente en la vista del evento. Son públicos por
+              diseño: no revelan nada del sorteo ni de quién los escribió.
+            </p>
+            {muroTableMissing && (
+              <p className="mt-3 rounded-2xl border-2 border-ink bg-sunny-soft px-3 py-2 text-xs font-bold">
+                ⚠️ Falta crear la tabla <span className="font-mono">event_statuses</span> en Supabase:
+                corré el bloque nuevo de supabase/schema.sql en el editor SQL. Sin la tabla el muro
+                queda vacío, pero todo lo demás funciona igual.
+              </p>
+            )}
+            {muroError && !muroTableMissing && (
+              <p className="mt-3 text-sm font-bold text-coral">{muroError}</p>
+            )}
+            {muroBusy && muroOpen && (
+              <div className="mt-3 flex justify-center">
+                <LoaderCircle {...ICON_PROPS} className="h-5 w-5 animate-spin" />
+              </div>
+            )}
+            {!muroBusy && muroLoaded && muro.length === 0 && (
+              <p className="mt-3 text-sm text-ink-soft">Todavía no hay estados publicados.</p>
+            )}
+            {muro.length > 0 && (
+              <ul className="mt-3 space-y-2">
+                {muro.map((status) => {
+                  const resumen = Object.entries(status.reactions)
+                    .filter(([, count]) => (count ?? 0) > 0)
+                    .map(([emoji, count]) => `${emoji}×${count}`)
+                    .join(' · ');
+                  const confirmado = muroConfirmId === status.id;
+                  return (
+                    <li
+                      key={status.id}
+                      className="flex items-start justify-between gap-2 rounded-2xl border-2 border-ink px-3 py-2 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="break-words font-bold">
+                          <span className="mr-1">{status.mood}</span>
+                          {status.content}
+                        </p>
+                        <p className="mt-0.5 text-xs text-ink-soft">
+                          {tiempoRelativoEstado(status.created_at)}
+                          {resumen && ` · ${resumen}`}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => (confirmado ? void handleBorrarEstado(status) : setMuroConfirmId(status.id))}
+                        disabled={muroBusy}
+                        className={`pasito-btn pasito-btn-sm shrink-0 ${confirmado ? 'pasito-btn-coral' : ''}`}
+                        aria-label="Borrar estado"
+                      >
+                        {confirmado ? '¿Seguro?' : 'Borrar'}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
 
       {!event.is_drawn ? (
         <>
@@ -774,4 +903,18 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
       )}
     </section>
   );
+}
+
+/** Hora relativa rioplatense: recién / hace N min / hace N hs / ayer. */
+function tiempoRelativoEstado(createdAt: string): string {
+  const then = new Date(createdAt).getTime();
+  if (Number.isNaN(then)) return '';
+  const min = Math.floor((Date.now() - then) / 60_000);
+  if (min < 1) return 'recién';
+  if (min < 60) return `hace ${min} min`;
+  const hs = Math.floor(min / 60);
+  if (hs < 24) return hs === 1 ? 'hace 1 hs' : `hace ${hs} hs`;
+  const dias = Math.floor(min / (60 * 24));
+  if (dias === 1) return 'ayer';
+  return `hace ${dias} días`;
 }

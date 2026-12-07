@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Eye, ExternalLink, LoaderCircle, Send, Sparkles } from 'lucide-react';
 
 import ChristmasCountdown from '@/components/ChristmasCountdown';
+import EventStatusWall from '@/components/EventStatusWall';
 import GiftMascot from '@/components/GiftMascot';
 import HintsTab from '@/components/participant/HintsTab';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -386,6 +387,9 @@ export default function ParticipantApp({ token }: { token: string }) {
       ) : (
         <HintsTab key={refreshKey} token={token} payload={payload} onRefresh={load} />
       )}
+
+      {/* Recuadro siempre visible: chismes y estados anónimos de la familia */}
+      <EventStatusWall token={token} />
     </main>
   );
 }

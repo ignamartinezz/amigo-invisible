@@ -43,6 +43,7 @@
 @theme {
   /* Paleta Pasito: los tokens temáticos pasan por las variables de tema */
   --color-cream: var(--p-bg);
+  --color-surface: var(--p-surface);
   --color-ink: var(--p-line);
   --color-ink-soft: var(--p-text-soft);
   --color-coral: #ff5c5c;

@@ -20,7 +20,14 @@ process.env.ENCRYPTION_KEY = '0f'.repeat(32); // 64 hex chars = 32 bytes
 
 const { encryptAssignment, decryptAssignment } = await import('../src/lib/crypto.ts');
 const { buildEncryptedAssignments, cyclicAssignmentMap, validateConstraints } = await import('../src/lib/draw.ts');
-const { joinCreateSchema, normalizeName, participantCreateSchema, wishlistSchema } = await import('../src/lib/validation.ts');
+const {
+  joinCreateSchema,
+  normalizeName,
+  participantCreateSchema,
+  statusCreateSchema,
+  statusReactSchema,
+  wishlistSchema,
+} = await import('../src/lib/validation.ts');
 
 let passed = 0;
 function pass(message: string): void {
@@ -356,4 +363,51 @@ console.log('[6/6] Sorteos con pre-arreglos (constraints del organizador)…');
   }
 }
 
-console.log(`\n✅ Verificación completa: 6/6 suites en verde (${passed} checks).`);
+console.log('[7/7] Muro de estados anónimos: validadores + anonimato estructural…');
+{
+  // Texto vacío / de 1 caracter / solo espacios => rechazado.
+  assert.ok(!statusCreateSchema.safeParse({ content: '' }).success, 'texto vacío rechazado');
+  assert.ok(!statusCreateSchema.safeParse({ content: 'a' }).success, 'texto de 1 caracter rechazado');
+  assert.ok(!statusCreateSchema.safeParse({ content: '   ' }).success, 'solo espacios rechazado');
+  pass('estados vacíos o de menos de 2 caracteres se rechazan');
+
+  // Tope de 180 caracteres: 181 rechazado, 180 aceptado.
+  assert.ok(!statusCreateSchema.safeParse({ content: 'x'.repeat(181) }).success, '181 caracteres rechazado');
+  assert.ok(statusCreateSchema.safeParse({ content: 'x'.repeat(180) }).success, '180 caracteres aceptado');
+  pass('el tope de 180 caracteres se respeta (181 rechazado, 180 aceptado)');
+
+  // Trim antes de guardar.
+  const conEspacios = statusCreateSchema.safeParse({ content: '  hola familia  ' });
+  assert.ok(conEspacios.success && conEspacios.data.content === 'hola familia', 'trim aplicado');
+  pass('el texto se recorta con trim antes de guardarse');
+
+  // Mood: enum estricto, default 👀.
+  assert.ok(!statusCreateSchema.safeParse({ content: 'hola', mood: '😈' }).success, 'mood fuera de lista rechazado');
+  assert.ok(!statusCreateSchema.safeParse({ content: 'hola', mood: null }).success, 'mood null explícito rechazado');
+  const sinMood = statusCreateSchema.safeParse({ content: 'hola' });
+  assert.ok(sinMood.success && sinMood.data.mood === '👀', 'mood default 👀');
+  pass('mood: enum estricto de 6 emojis, default 👀');
+
+  // Reacciones: emoji fuera de lista y action inválida => rechazado.
+  assert.ok(
+    !statusReactSchema.safeParse({ emoji: '🎄', action: 'add' }).success,
+    'emoji de reacción fuera de lista rechazado (🎄 es mood, no reacción)',
+  );
+  assert.ok(!statusReactSchema.safeParse({ emoji: '😂', action: 'toggle' }).success, 'action inválida rechazada');
+  assert.ok(statusReactSchema.safeParse({ emoji: '😂', action: 'remove' }).success, 'reacción válida aceptada');
+  pass('reacciones: emoji enum estricto y action add/remove');
+
+  // Anonimato estructural: las rutas del muro no pueden nombrar autoría.
+  const statusesDir = join(import.meta.dirname, '..', 'src', 'app', 'api', 'p', '[token]', 'statuses');
+  const statusFiles = await collect(statusesDir);
+  const prohibidas = ['participant_id', 'sender_id', 'giver_id', 'participant.id'];
+  for (const file of statusFiles) {
+    const source = await readFile(file, 'utf8');
+    for (const token of prohibidas) {
+      assert.ok(!source.includes(token), `${file} no debe mencionar ${token} (anonimato estructural)`);
+    }
+  }
+  pass(`ninguna ruta del muro (${statusFiles.length} archivos) guarda participant_id/sender_id`);
+}
+
+console.log(`\n✅ Verificación completa: 7/7 suites en verde (${passed} checks).`);
