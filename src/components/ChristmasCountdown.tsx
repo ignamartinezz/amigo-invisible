@@ -9,24 +9,18 @@ interface ChristmasCountdownProps {
   compact?: boolean;
 }
 
-/** 25 de diciembre a las 00:00:00 hora Argentina (UTC-3). */
-function christmasStart(year: number): Date {
-  return new Date(`${year}-12-25T00:00:00-03:00`);
-}
+/** Intercambio del Amigo Invisible: 01/01/2027 a las 00:00:00 hora Argentina (UTC-3). */
+const TARGET_ISO = '2027-01-01T00:00:00-03:00';
+const TARGET_END_ISO = '2027-01-02T00:00:00-03:00';
 
-/**
- * Objetivo dinámico: antes del 25/12 apunta a este año; durante TODO el
- * 25/12 mantiene el estado de festejo; pasado el 25 apunta al 25/12 del
- * próximo año (así sirve también para ediciones futuras).
- */
 function resolveTarget(now: Date): { target: Date; festive: boolean } {
-  const year = now.getUTCFullYear();
-  const start = christmasStart(year);
-  const endOfChristmas = new Date(`${year}-12-26T00:00:00-03:00`);
+  const start = new Date(TARGET_ISO);
+  const endOfEvent = new Date(TARGET_END_ISO);
   const timestamp = now.getTime();
   if (timestamp < start.getTime()) return { target: start, festive: false };
-  if (timestamp < endOfChristmas.getTime()) return { target: start, festive: true };
-  return { target: christmasStart(year + 1), festive: false };
+  if (timestamp < endOfEvent.getTime()) return { target: start, festive: true };
+  // Pasado el día del intercambio: dejo el contador en cero en el mismo objetivo.
+  return { target: start, festive: false };
 }
 
 function partsUntil(target: Date, now: Date): CountdownParts {
@@ -91,10 +85,10 @@ export default function ChristmasCountdown({ compact = false }: ChristmasCountdo
         type="button"
         onClick={() => void tinyConfetti()}
         className="pasito-card w-full bg-sunny-soft px-4 py-4 text-center"
-        aria-label="¡Llegó Navidad! Tocá para tirar confeti"
+        aria-label="¡Llegó el día del intercambio! Tocá para tirar confeti"
       >
         <p className="font-display text-lg font-bold">
-          🎄 ¡Llegó Navidad! ¡Arrancó el Amigo Invisible! 🎁
+          🎄 ¡Llegó el día! ¡Arrancó el intercambio del Amigo Invisible! 🎁
         </p>
         <p className="mt-1 text-xs font-bold text-ink-soft">Tocá para un toque de confeti ✨</p>
       </button>
@@ -109,7 +103,7 @@ export default function ChristmasCountdown({ compact = false }: ChristmasCountdo
   ];
 
   return (
-    <section className="pasito-card bg-coral-soft px-4 py-4" aria-label="Cuánto falta para Navidad">
+    <section className="pasito-card bg-coral-soft px-4 py-4" aria-label="Cuánto falta para el intercambio del Amigo Invisible">
       <p className={`font-display text-center font-bold ${compact ? 'text-sm' : 'text-base'}`}>
         ⏳ CUENTA REGRESIVA ⏳
       </p>
