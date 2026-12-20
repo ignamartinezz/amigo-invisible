@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { parseEventDate } from './event-date.ts';
+
 /**
  * Validación central con zod. Todos los cuerpos JSON y parámetros pasan
  * por acá antes de tocar la base de datos.
@@ -49,7 +51,14 @@ const trimmedText = (max: number, label: string) =>
 
 export const eventCreateSchema = z.object({
   title: trimmedText(100, 'El título'),
-  event_date: z.string().trim().max(40, 'La fecha: máximo 40 caracteres.').default(''),
+  event_date: z
+    .string()
+    .trim()
+    .max(40, 'La fecha: máximo 40 caracteres.')
+    .default('')
+    .refine((value) => value === '' || parseEventDate(value) !== null, {
+      message: 'La fecha no se reconoce: usá DD/MM/AAAA o AAAA-MM-DD (hora opcional HH:MM). Ej.: 01/01/2027',
+    }),
   budget: z.string().trim().max(60, 'El presupuesto: máximo 60 caracteres.').default(''),
   notes: z.string().trim().max(500, 'Las notas: máximo 500 caracteres.').default(''),
 });

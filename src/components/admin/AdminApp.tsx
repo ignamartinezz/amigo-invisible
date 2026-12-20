@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Dices, LoaderCircle, Lock, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react';
 
-import ChristmasCountdown from '@/components/ChristmasCountdown';
+import EventCountdown from '@/components/EventCountdown';
 import EventDetail from '@/components/admin/EventDetail';
 import GiftMascot from '@/components/GiftMascot';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -273,9 +273,11 @@ export default function AdminApp() {
         </div>
       </header>
 
-      <div className="mt-3">
-        <ChristmasCountdown compact />
-      </div>
+      {selected && (
+        <div className="mt-3">
+          <EventCountdown compact eventDate={selected.event_date} eventTitle={selected.title} />
+        </div>
+      )}
 
       {selected ? (
         <EventDetail
@@ -308,7 +310,7 @@ export default function AdminApp() {
               />
               <input
                 className="pasito-input"
-                placeholder="Fecha (ej.: 24/12 a la noche)"
+                placeholder="Fecha del intercambio (ej.: 01/01/2027 o 01/01/2027 20:00)"
                 value={eventDate}
                 onChange={(event) => setEventDate(event.target.value)}
                 maxLength={40}
@@ -405,7 +407,7 @@ export default function AdminApp() {
             />
             <input
               className="pasito-input"
-              placeholder="Fecha"
+              placeholder="Fecha del intercambio (ej.: 01/01/2027 o 01/01/2027 20:00)"
               value={editDate}
               onChange={(event) => setEditDate(event.target.value)}
               maxLength={40}

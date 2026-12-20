@@ -1,6 +1,5 @@
 import Link from 'next/link';
 
-import ChristmasCountdown from '@/components/ChristmasCountdown';
 import GiftMascot from '@/components/GiftMascot';
 import ThemeToggle from '@/components/ThemeToggle';
 
@@ -36,10 +35,6 @@ export default function HomePage() {
           </li>
         </ul>
       </section>
-
-      <div className="mt-6">
-        <ChristmasCountdown />
-      </div>
 
       <footer className="mt-6 text-center">
         <Link

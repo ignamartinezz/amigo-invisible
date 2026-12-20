@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Eye, ExternalLink, LoaderCircle, Send, Sparkles } from 'lucide-react';
 
-import ChristmasCountdown from '@/components/ChristmasCountdown';
+import EventCountdown from '@/components/EventCountdown';
 import EventStatusWall from '@/components/EventStatusWall';
 import GiftMascot from '@/components/GiftMascot';
 import HintsTab from '@/components/participant/HintsTab';
@@ -190,7 +190,7 @@ export default function ParticipantApp({ token }: { token: string }) {
       </header>
 
       <div className="mt-4">
-        <ChristmasCountdown compact />
+        <EventCountdown compact eventDate={event.event_date} eventTitle={event.title} />
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3">

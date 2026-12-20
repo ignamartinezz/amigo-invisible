@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { LoaderCircle, Send } from 'lucide-react';
 
-import ChristmasCountdown from '@/components/ChristmasCountdown';
+import EventCountdown from '@/components/EventCountdown';
 import GiftMascot from '@/components/GiftMascot';
 import ThemeToggle from '@/components/ThemeToggle';
 import { apiCall } from '@/lib/client-api';
@@ -146,7 +146,7 @@ export default function JoinApp({ inviteToken }: { inviteToken: string }) {
       {event.notes && <p className="pasito-card bg-cream mt-3 px-4 py-3 text-sm">{event.notes}</p>}
 
       <div className="mt-4">
-        <ChristmasCountdown compact />
+        <EventCountdown compact eventDate={event.event_date} eventTitle={event.title} />
       </div>
 
       {closedByDraw || closedByPause ? (
