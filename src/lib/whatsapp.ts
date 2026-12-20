@@ -26,6 +26,14 @@ export function inviteMessage(name: string, eventTitle: string, url: string): st
   return `¡Hola ${name}! 🎁 Ya está listo el Amigo Invisible (${eventTitle}). Entrá a tu link secreto para ver a quién le regalás y cargar tus pistas: ${url}`;
 }
 
+/**
+ * Mensaje PRE-SORTEO: manda el link secreto para que el participante deje
+ * sus pistas/wishlist antes de que se haga el sorteo (todavía no sabe a quién le regala).
+ */
+export function preDrawMessage(name: string, eventTitle: string, url: string): string {
+  return `¡Hola ${name}! 🎁 Se viene el Amigo Invisible (${eventTitle}). Entrá a tu link secreto y dejá tus pistas/wishlist antes del sorteo: ${url}`;
+}
+
 export function questionPingMessage(name: string, url: string): string {
   return `¡Hola ${name}! 🕵️‍♂️ Tu Amigo Invisible te dejó una pregunta anónima. Entrá a tu link secreto para responderla: ${url}`;
 }

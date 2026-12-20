@@ -13,7 +13,7 @@ import type {
   AssignmentPair,
   EventStatus,
 } from '@/lib/types';
-import { inviteMessage, joinLink, joinMessage, participantLink, questionPingMessage, whatsappUrl } from '@/lib/whatsapp';
+import { inviteMessage, joinLink, joinMessage, participantLink, preDrawMessage, questionPingMessage, whatsappUrl } from '@/lib/whatsapp';
 
 const ICON_PROPS = { strokeWidth: 2.5 } as const;
 
@@ -541,6 +541,15 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
                       >
                         <Link2 {...ICON_PROPS} className="h-4 w-4" />
                       </button>
+                      <a
+                        href={whatsappUrl(participant.phone, preDrawMessage(participant.name, event.title, participantLink(participant.token)))}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
+                        className="pasito-btn pasito-btn-sm pasito-btn-mint"
+                        aria-label={`Mandar link de pistas por WhatsApp a ${participant.name}`}
+                      >
+                        <MessageCircle {...ICON_PROPS} className="h-4 w-4" />
+                      </a>
                       <button
                         type="button"
                         onClick={() => void handleRemove(participant)}
