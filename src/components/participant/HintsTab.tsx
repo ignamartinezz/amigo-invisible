@@ -146,7 +146,7 @@ export default function HintsTab({ token, payload, onRefresh }: HintsTabProps) {
 
       {/* Editor de wishlist */}
       <div className="pasito-card bg-mint-soft px-5 py-5">
-        <p className="font-display text-lg font-bold">✨ Mis pistas de regalo</p>
+        <p className="font-display text-lg font-bold">💝 Sugerencias para mi regalo 🎁</p>
         <p className="mt-1 text-xs text-ink-soft">Ayudá a tu Amigo Invisible: hasta 10 pistas con link opcional.</p>
 
         <ul className="mt-3 space-y-2">

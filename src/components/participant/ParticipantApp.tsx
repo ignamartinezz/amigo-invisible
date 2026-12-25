@@ -206,7 +206,7 @@ export default function ParticipantApp({ token }: { token: string }) {
           onClick={() => setTab('hints')}
           className={`pasito-btn relative ${tab === 'hints' ? 'bg-mint-soft' : ''}`}
         >
-          ✨ Mis pistas
+          💝 Sugerencias para mi regalo 🎁
           {unanswered > 0 && (
             <span className="badge-pop absolute -right-2 -top-2 flex h-7 min-w-7 items-center justify-center rounded-full border-2 border-ink bg-coral px-1.5 text-sm font-extrabold text-white">
               {unanswered}
@@ -227,7 +227,7 @@ export default function ParticipantApp({ token }: { token: string }) {
                 Pero ya podés ir tirando pistas de regalo para tu Amigo Invisible 🎁
               </p>
               <button type="button" onClick={() => setTab('hints')} className="pasito-btn pasito-btn-mint mt-4">
-                <Sparkles {...ICON_PROPS} className="h-5 w-5" /> Cargar mis pistas
+                <Sparkles {...ICON_PROPS} className="h-5 w-5" /> Cargar mis sugerencias 💝
               </button>
             </div>
           ) : !me.has_revealed ? (
