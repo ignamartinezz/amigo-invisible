@@ -22,23 +22,39 @@ import type { AdminEvent } from '@/lib/types';
  *    se sortea un índice con muestreo por rechazo para evitar sesgo de módulo).
  */
 
+interface TurnTimerState {
+  /** Milisegundos restantes (o restantes al momento de pausar). */
+  remainingMs: number;
+  /** true cuando el reloj está corriendo. */
+  running: boolean;
+  /** Epoch ms de cuándo se reanudó (para calcular el restante real sin depender de los ticks). */
+  runningSinceMs: number | null;
+}
+
 interface TurnOrderState {
   currentId: string | null;
   completedIds: string[];
-  /** Epoch ms de cuándo arrancó el turno actual (para el contador de 4 minutos). */
-  startedAt: number | null;
+  /** Reloj del turno actual (3 minutos, controlado con botones). */
+  timer: TurnTimerState;
 }
 
-const EMPTY_STATE: TurnOrderState = { currentId: null, completedIds: [], startedAt: null };
-
 /** Tiempo máximo por turno para ver quién es tu Amigo Invisible. */
-const TURN_TIME_MS = 4 * 60 * 1000;
+const TURN_TIME_MS = 3 * 60 * 1000;
+
+const FRESH_TIMER: TurnTimerState = { remainingMs: TURN_TIME_MS, running: false, runningSinceMs: null };
+const EMPTY_STATE: TurnOrderState = { currentId: null, completedIds: [], timer: FRESH_TIMER };
 
 function formatRemaining(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+/** Restante real de un reloj, anclado al timestamp (inmune a throttling/recargas). */
+function effectiveRemaining(timer: TurnTimerState, nowMs: number): number {
+  if (!timer.running || timer.runningSinceMs === null) return Math.max(0, timer.remainingMs);
+  return Math.max(0, timer.remainingMs - (nowMs - timer.runningSinceMs));
 }
 
 function storageKey(eventId: string): string {
@@ -57,9 +73,23 @@ function sanitizeState(raw: TurnOrderState, validIds: Set<string>): TurnOrderSta
     }
   }
   const currentId = raw.currentId !== null && validIds.has(raw.currentId) && !seen.has(raw.currentId) ? raw.currentId : null;
-  const startedAt =
-    currentId !== null && typeof raw.startedAt === 'number' && Number.isFinite(raw.startedAt) && raw.startedAt > 0 ? raw.startedAt : null;
-  return { currentId, completedIds, startedAt };
+
+  let timer: TurnTimerState | null = null;
+  if (raw && typeof raw === 'object' && raw.timer && typeof raw.timer === 'object') {
+    const remainingMs =
+      typeof raw.timer.remainingMs === 'number' && Number.isFinite(raw.timer.remainingMs)
+        ? Math.min(TURN_TIME_MS, Math.max(0, raw.timer.remainingMs))
+        : TURN_TIME_MS;
+    const running = currentId !== null && raw.timer.running === true && remainingMs > 0;
+    const runningSinceMs = running && typeof raw.timer.runningSinceMs === 'number' && raw.timer.runningSinceMs > 0 ? raw.timer.runningSinceMs : null;
+    timer = { remainingMs, running, runningSinceMs };
+  } else if (currentId !== null && typeof (raw as { startedAt?: unknown }).startedAt === 'number') {
+    // Formato anterior (arranque automático con startedAt): se convierte a reloj
+    // corriendo anclado a ese mismo momento.
+    const startedAt = (raw as unknown as { startedAt: number }).startedAt;
+    timer = { remainingMs: TURN_TIME_MS, running: true, runningSinceMs: startedAt };
+  }
+  return { currentId, completedIds, timer: currentId !== null ? (timer ?? FRESH_TIMER) : FRESH_TIMER };
 }
 
 function loadState(eventId: string, validIds: Set<string>): TurnOrderState {
@@ -140,13 +170,7 @@ export default function GiftDeliveryTab({ event }: GiftDeliveryTabProps) {
   useEffect(() => {
     const load = window.setTimeout(() => {
       const validIds = new Set(participants.map((participant) => participant.id));
-      let loaded = loadState(event.id, validIds);
-      // Entradas del formato anterior (sin startedAt): el reloj arranca ahora.
-      if (loaded.currentId !== null && loaded.startedAt === null) {
-        loaded = { ...loaded, startedAt: Date.now() };
-        persistState(event.id, loaded);
-      }
-      setOrder(loaded);
+      setOrder(loadState(event.id, validIds));
     }, 0);
     return () => {
       window.clearTimeout(load);
@@ -176,10 +200,10 @@ export default function GiftDeliveryTab({ event }: GiftDeliveryTabProps) {
   const progressPercent = total === 0 ? 0 : Math.round((drawnCount / total) * 100);
   const canReset = order.currentId !== null || order.completedIds.length > 0;
 
-  // Reloj del turno: tickea solo mientras hay un turno activo (4 minutos máx).
-  const timerActive = current !== null && order.startedAt !== null && !spinning && rollingName === null && pending.length > 0;
+  // Reloj del turno: visible mientras hay un turno activo; tickea solo si corre.
+  const timerVisible = current !== null && !spinning && rollingName === null && pending.length > 0;
   useEffect(() => {
-    if (!timerActive) return;
+    if (!order.timer.running) return;
     const tick = () => setNowMs(Date.now());
     const first = window.setTimeout(tick, 0);
     const interval = window.setInterval(tick, 1000);
@@ -187,19 +211,69 @@ export default function GiftDeliveryTab({ event }: GiftDeliveryTabProps) {
       window.clearTimeout(first);
       window.clearInterval(interval);
     };
-  }, [timerActive]);
+  }, [order.timer.running]);
 
   const commitNext = (nextId: string): void => {
     setOrder((prev) => {
       const next: TurnOrderState = {
         currentId: nextId,
         completedIds: prev.currentId ? [...prev.completedIds, prev.currentId] : [...prev.completedIds],
-        startedAt: Date.now(),
+        timer: { ...FRESH_TIMER },
       };
       persistState(event.id, next);
       return next;
     });
   };
+
+  // ---------- Acciones del reloj (activar / pausar / reiniciar) ----------
+
+  // "Ahora" solo lo aporta el tick del cliente: nunca Date.now() en el render.
+  const currentRemainingMs =
+    order.timer.running && nowMs !== null ? effectiveRemaining(order.timer, nowMs) : Math.max(0, order.timer.remainingMs);
+
+  const startTimer = (): void => {
+    if (order.timer.running || currentRemainingMs === 0) return;
+    setOrder((prev) => {
+      if (prev.timer.running) return prev;
+      const next: TurnOrderState = {
+        ...prev,
+        timer: { remainingMs: currentRemainingMs, running: true, runningSinceMs: Date.now() },
+      };
+      persistState(event.id, next);
+      return next;
+    });
+  };
+
+  const pauseTimer = (): void => {
+    if (!order.timer.running) return;
+    const next: TurnOrderState = {
+      ...order,
+      timer: { remainingMs: currentRemainingMs, running: false, runningSinceMs: null },
+    };
+    persistState(event.id, next);
+    setOrder(next);
+  };
+
+  const resetTimer = (): void => {
+    const next: TurnOrderState = { ...order, timer: { ...FRESH_TIMER } };
+    persistState(event.id, next);
+    setOrder(next);
+  };
+
+  // Cuando el reloj llega a cero corriendo, se congela en 0 (diferido un tick).
+  useEffect(() => {
+    if (!order.timer.running || currentRemainingMs > 0) return;
+    const freeze = window.setTimeout(() => {
+      setOrder((prev) => {
+        if (!prev.timer.running) return prev;
+        const next: TurnOrderState = { ...prev, timer: { remainingMs: 0, running: false, runningSinceMs: null } };
+        persistState(event.id, next);
+        return next;
+      });
+    }, 0);
+    return () => window.clearTimeout(freeze);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- congela una única transición a 0
+  }, [order.timer.running, currentRemainingMs]);
 
   const handleSpin = (): void => {
     if (spinning || pending.length === 0) return;
@@ -264,11 +338,9 @@ export default function GiftDeliveryTab({ event }: GiftDeliveryTabProps) {
   const showFinal = finished && !spinning;
   const showWinner = current !== null && !spinning && rollingName === null;
 
-  const remainingMs =
-    timerActive && order.startedAt !== null && nowMs !== null
-      ? Math.max(0, TURN_TIME_MS - (nowMs - order.startedAt))
-      : TURN_TIME_MS;
-  const timeUp = timerActive && remainingMs === 0;
+  const remainingMs = timerVisible ? currentRemainingMs : TURN_TIME_MS;
+  const timeUp = timerVisible && remainingMs === 0;
+  const timerPaused = timerVisible && !order.timer.running && !timeUp;
 
   return (
     <div className="mt-4 space-y-4">
@@ -348,7 +420,7 @@ export default function GiftDeliveryTab({ event }: GiftDeliveryTabProps) {
             <p className="mt-2 text-base font-bold text-ink-soft">
               ¡Te toca abrir tu regalo y adivinar quién es tu Amigo Invisible! 🕵️‍♂️🎁
             </p>
-            {timerActive && (
+            {timerVisible && (
               <div className="mt-3 flex flex-col items-center gap-1">
                 <p
                   className={`font-display text-3xl font-bold tabular-nums ${timeUp ? 'animate-pulse text-coral' : remainingMs > 60_000 ? 'text-mint' : remainingMs > 30_000 ? 'text-sunny' : 'text-coral'}`}
@@ -357,8 +429,38 @@ export default function GiftDeliveryTab({ event }: GiftDeliveryTabProps) {
                   {timeUp ? '⏰ ¡Tiempo!' : `⏳ ${formatRemaining(remainingMs)}`}
                 </p>
                 <p className="text-xs font-bold text-ink-soft">
-                  {timeUp ? 'Se acabó el turno: pasá al siguiente nombre.' : 'Tenés 4 minutos para ver quién es tu Amigo Invisible.'}
+                  {timeUp
+                    ? 'Se acabó el turno: reiniciá el tiempo o pasá al siguiente nombre.'
+                    : timerPaused && remainingMs === TURN_TIME_MS
+                      ? '3 minutos para ver quién es tu Amigo Invisible: tocá ▶ para arrancar.'
+                      : timerPaused
+                        ? 'Reloj en pausa ⏸'
+                        : '3 minutos para ver quién es tu Amigo Invisible.'}
                 </p>
+                <div className="mt-2 flex flex-wrap justify-center gap-2">
+                  {order.timer.running ? (
+                    <button type="button" onClick={pauseTimer} className="pasito-btn pasito-btn-sm pasito-btn-sunny">
+                      ⏸ Pausar
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={startTimer}
+                      disabled={timeUp}
+                      className="pasito-btn pasito-btn-sm pasito-btn-mint"
+                    >
+                      ▶ {remainingMs === TURN_TIME_MS ? 'Iniciar tiempo' : 'Seguir'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={resetTimer}
+                    disabled={!order.timer.running && remainingMs === TURN_TIME_MS}
+                    className="pasito-btn pasito-btn-sm"
+                  >
+                    🔄 Reiniciar tiempo
+                  </button>
+                </div>
               </div>
             )}
           </>
