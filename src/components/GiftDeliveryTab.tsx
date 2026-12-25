@@ -25,9 +25,21 @@ import type { AdminEvent } from '@/lib/types';
 interface TurnOrderState {
   currentId: string | null;
   completedIds: string[];
+  /** Epoch ms de cuándo arrancó el turno actual (para el contador de 4 minutos). */
+  startedAt: number | null;
 }
 
-const EMPTY_STATE: TurnOrderState = { currentId: null, completedIds: [] };
+const EMPTY_STATE: TurnOrderState = { currentId: null, completedIds: [], startedAt: null };
+
+/** Tiempo máximo por turno para ver quién es tu Amigo Invisible. */
+const TURN_TIME_MS = 4 * 60 * 1000;
+
+function formatRemaining(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
 
 function storageKey(eventId: string): string {
   return `amigo-invisible-turn-order:${eventId}`;
@@ -45,7 +57,9 @@ function sanitizeState(raw: TurnOrderState, validIds: Set<string>): TurnOrderSta
     }
   }
   const currentId = raw.currentId !== null && validIds.has(raw.currentId) && !seen.has(raw.currentId) ? raw.currentId : null;
-  return { currentId, completedIds };
+  const startedAt =
+    currentId !== null && typeof raw.startedAt === 'number' && Number.isFinite(raw.startedAt) && raw.startedAt > 0 ? raw.startedAt : null;
+  return { currentId, completedIds, startedAt };
 }
 
 function loadState(eventId: string, validIds: Set<string>): TurnOrderState {
@@ -118,6 +132,7 @@ export default function GiftDeliveryTab({ event }: GiftDeliveryTabProps) {
   const [spinning, setSpinning] = useState(false);
   const [rollingName, setRollingName] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [nowMs, setNowMs] = useState<number | null>(null);
   const spinTimer = useRef<number | null>(null);
 
   // Carga + sanitización por evento (solo en cliente, diferida al menos un tick
@@ -125,7 +140,13 @@ export default function GiftDeliveryTab({ event }: GiftDeliveryTabProps) {
   useEffect(() => {
     const load = window.setTimeout(() => {
       const validIds = new Set(participants.map((participant) => participant.id));
-      setOrder(loadState(event.id, validIds));
+      let loaded = loadState(event.id, validIds);
+      // Entradas del formato anterior (sin startedAt): el reloj arranca ahora.
+      if (loaded.currentId !== null && loaded.startedAt === null) {
+        loaded = { ...loaded, startedAt: Date.now() };
+        persistState(event.id, loaded);
+      }
+      setOrder(loaded);
     }, 0);
     return () => {
       window.clearTimeout(load);
@@ -155,11 +176,25 @@ export default function GiftDeliveryTab({ event }: GiftDeliveryTabProps) {
   const progressPercent = total === 0 ? 0 : Math.round((drawnCount / total) * 100);
   const canReset = order.currentId !== null || order.completedIds.length > 0;
 
+  // Reloj del turno: tickea solo mientras hay un turno activo (4 minutos máx).
+  const timerActive = current !== null && order.startedAt !== null && !spinning && rollingName === null && pending.length > 0;
+  useEffect(() => {
+    if (!timerActive) return;
+    const tick = () => setNowMs(Date.now());
+    const first = window.setTimeout(tick, 0);
+    const interval = window.setInterval(tick, 1000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(interval);
+    };
+  }, [timerActive]);
+
   const commitNext = (nextId: string): void => {
     setOrder((prev) => {
       const next: TurnOrderState = {
         currentId: nextId,
         completedIds: prev.currentId ? [...prev.completedIds, prev.currentId] : [...prev.completedIds],
+        startedAt: Date.now(),
       };
       persistState(event.id, next);
       return next;
@@ -228,6 +263,12 @@ export default function GiftDeliveryTab({ event }: GiftDeliveryTabProps) {
 
   const showFinal = finished && !spinning;
   const showWinner = current !== null && !spinning && rollingName === null;
+
+  const remainingMs =
+    timerActive && order.startedAt !== null && nowMs !== null
+      ? Math.max(0, TURN_TIME_MS - (nowMs - order.startedAt))
+      : TURN_TIME_MS;
+  const timeUp = timerActive && remainingMs === 0;
 
   return (
     <div className="mt-4 space-y-4">
@@ -307,6 +348,19 @@ export default function GiftDeliveryTab({ event }: GiftDeliveryTabProps) {
             <p className="mt-2 text-base font-bold text-ink-soft">
               ¡Te toca abrir tu regalo y adivinar quién es tu Amigo Invisible! 🕵️‍♂️🎁
             </p>
+            {timerActive && (
+              <div className="mt-3 flex flex-col items-center gap-1">
+                <p
+                  className={`font-display text-3xl font-bold tabular-nums ${timeUp ? 'animate-pulse text-coral' : remainingMs > 60_000 ? 'text-mint' : remainingMs > 30_000 ? 'text-sunny' : 'text-coral'}`}
+                  aria-live="off"
+                >
+                  {timeUp ? '⏰ ¡Tiempo!' : `⏳ ${formatRemaining(remainingMs)}`}
+                </p>
+                <p className="text-xs font-bold text-ink-soft">
+                  {timeUp ? 'Se acabó el turno: pasá al siguiente nombre.' : 'Tenés 4 minutos para ver quién es tu Amigo Invisible.'}
+                </p>
+              </div>
+            )}
           </>
         ) : (
           <>
