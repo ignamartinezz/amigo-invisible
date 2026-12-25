@@ -19,8 +19,6 @@ export interface ParsedEventDate {
   dayEnd: Date;
 }
 
-const AR_OFFSET_MS = 3 * 60 * 60 * 1000; // Argentina = UTC-3
-
 const ISO_RE = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
 const LATAM_RE = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:[ ](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
 
