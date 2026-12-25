@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { Dices, Link2, LoaderCircle, MessageCircle, Pencil, Plus, Trash2, X } from 'lucide-react';
 
+import GiftDeliveryTab from '@/components/GiftDeliveryTab';
+
 import AssignmentsGraph from '@/components/admin/AssignmentsGraph';
 import GiftMascot from '@/components/GiftMascot';
 import { apiCall } from '@/lib/client-api';
@@ -39,6 +41,7 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
   const [editPhone, setEditPhone] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [adminTab, setAdminTab] = useState<'manage' | 'delivery'>('manage');
 
   const total = event.participants.length;
   const revealed = event.participants.filter((participant) => participant.has_revealed).length;
@@ -329,6 +332,28 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
       </div>
       {event.notes && <p className="pasito-card bg-cream mt-3 px-4 py-3 text-sm">{event.notes}</p>}
 
+      {/* Selector de pestañas del evento: gestión vs entrega de regalos */}
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => setAdminTab('manage')}
+          className={`pasito-btn ${adminTab === 'manage' ? 'bg-coral-soft' : ''}`}
+        >
+          📋 Gestión y seguimiento
+        </button>
+        <button
+          type="button"
+          onClick={() => setAdminTab('delivery')}
+          className={`pasito-btn ${adminTab === 'delivery' ? 'bg-mint-soft' : ''}`}
+        >
+          🎁 Entrega de regalos
+        </button>
+      </div>
+
+      {adminTab === 'delivery' ? (
+        <GiftDeliveryTab event={event} />
+      ) : (
+        <>
       {/* Muro de estados anónimos: público y anónimo, visible antes y después del sorteo */}
       <div className="pasito-card mt-4 px-5 py-4">
         <button
@@ -909,6 +934,8 @@ export default function EventDetail({ event, onBack, onRefresh, showToast }: Eve
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </section>
   );
