@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Fredoka, Nunito } from 'next/font/google';
 
+import { SiteFooter, SiteHeader } from '@/components/SiteAttribution';
 import { ThemeProvider } from '@/components/ThemeProvider';
 
 import './globals.css';
@@ -36,7 +37,11 @@ export default function RootLayout({
   return (
     <html lang="es" className={`${fredoka.variable} ${nunito.variable}`} suppressHydrationWarning>
       <body className="antialiased">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <SiteHeader />
+          {children}
+          <SiteFooter />
+        </ThemeProvider>
       </body>
     </html>
   );
