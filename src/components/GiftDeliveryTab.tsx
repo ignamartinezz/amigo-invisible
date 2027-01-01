@@ -36,13 +36,16 @@ interface TurnOrderState {
   completedIds: string[];
   /** Reloj del turno actual (3 minutos, controlado con botones). */
   timer: TurnTimerState;
+  /** Marcado en vivo: true = adivinó quién le regalaba, false = no adivinó.
+   *  Solo tiene sentido para quienes ya pasaron por su turno. */
+  guesses: Record<string, boolean>;
 }
 
 /** Tiempo máximo por turno para ver quién es tu Amigo Invisible. */
 const TURN_TIME_MS = 3 * 60 * 1000;
 
 const FRESH_TIMER: TurnTimerState = { remainingMs: TURN_TIME_MS, running: false, runningSinceMs: null };
-const EMPTY_STATE: TurnOrderState = { currentId: null, completedIds: [], timer: FRESH_TIMER };
+const EMPTY_STATE: TurnOrderState = { currentId: null, completedIds: [], timer: FRESH_TIMER, guesses: {} };
 
 function formatRemaining(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -89,7 +92,15 @@ function sanitizeState(raw: TurnOrderState, validIds: Set<string>): TurnOrderSta
     const startedAt = (raw as unknown as { startedAt: number }).startedAt;
     timer = { remainingMs: TURN_TIME_MS, running: true, runningSinceMs: startedAt };
   }
-  return { currentId, completedIds, timer: currentId !== null ? (timer ?? FRESH_TIMER) : FRESH_TIMER };
+  // Marcado de "adivinó": solo IDs válidos y valores booleanos; los de
+  // participantes que todavía no pasaron se descartan.
+  const guesses: Record<string, boolean> = {};
+  if (raw && typeof raw === 'object' && raw.guesses && typeof raw.guesses === 'object') {
+    for (const [id, value] of Object.entries(raw.guesses as Record<string, unknown>)) {
+      if ((seen.has(id) || id === currentId) && typeof value === 'boolean') guesses[id] = value;
+    }
+  }
+  return { currentId, completedIds, timer: currentId !== null ? (timer ?? FRESH_TIMER) : FRESH_TIMER, guesses };
 }
 
 function loadState(eventId: string, validIds: Set<string>): TurnOrderState {
@@ -219,6 +230,7 @@ export default function GiftDeliveryTab({ event }: GiftDeliveryTabProps) {
         currentId: nextId,
         completedIds: prev.currentId ? [...prev.completedIds, prev.currentId] : [...prev.completedIds],
         timer: { ...FRESH_TIMER },
+        guesses: prev.guesses,
       };
       persistState(event.id, next);
       return next;
@@ -258,6 +270,22 @@ export default function GiftDeliveryTab({ event }: GiftDeliveryTabProps) {
     const next: TurnOrderState = { ...order, timer: { ...FRESH_TIMER } };
     persistState(event.id, next);
     setOrder(next);
+  };
+
+  // ---------- Marcado en vivo: ¿adivinó quién le regalaba? ----------
+  const adivinaron = completed.filter((participant) => order.guesses[participant.id] === true).length;
+
+  const markGuess = (participantId: string, value: boolean): void => {
+    setOrder((prev) => {
+      const actual = prev.guesses[participantId];
+      const guesses = { ...prev.guesses };
+      // Tocar el mismo valor lo desmarca (permitir corregir en el momento).
+      if (actual === value) delete guesses[participantId];
+      else guesses[participantId] = value;
+      const next: TurnOrderState = { ...prev, guesses };
+      persistState(event.id, next);
+      return next;
+    });
   };
 
   // Cuando el reloj llega a cero corriendo, se congela en 0 (diferido un tick).
@@ -488,18 +516,56 @@ export default function GiftDeliveryTab({ event }: GiftDeliveryTabProps) {
         )}
       </button>
 
-      {/* Historial y pendientes */}
+      {/* Tabla de descubiertos + pendientes */}
       <div className="pasito-card px-4 py-4">
         {completed.length > 0 && (
           <>
-            <p className="font-display font-bold">Ya abrieron su regalo</p>
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {completed.map((participant, index) => (
-                <li key={participant.id} className="pasito-chip bg-cream">
-                  #{index + 1} {participant.name}
-                </li>
-              ))}
-            </ul>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-display font-bold">Ya fueron descubiertos</p>
+              <span className="pasito-chip bg-mint-soft">
+                🔍 {adivinaron}/{completed.length} adivinaron
+              </span>
+            </div>
+            <table className="mt-3 w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b-2 border-ink text-left">
+                  <th className="pb-2 pr-2 font-display text-xs uppercase">Turno</th>
+                  <th className="pb-2 pr-2 font-display text-xs uppercase">Nombre</th>
+                  <th className="pb-2 text-center font-display text-xs uppercase">¿Adivinó quién le regalaba?</th>
+                </tr>
+              </thead>
+              <tbody>
+                {completed.map((participant, index) => {
+                  const guess = order.guesses[participant.id];
+                  return (
+                    <tr key={participant.id} className="border-b border-ink/20 last:border-b-0">
+                      <td className="py-2 pr-2 font-extrabold">#{index + 1}</td>
+                      <td className="py-2 pr-2 font-bold">{participant.name}</td>
+                      <td className="py-2 text-center">
+                        <div className="flex justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void markGuess(participant.id, true)}
+                            aria-label={`${participant.name} adivinó quién le regalaba`}
+                            className={`pasito-btn pasito-btn-sm ${guess === true ? 'pasito-btn-mint' : ''}`}
+                          >
+                            {guess === true ? '✓ Sí' : 'Sí'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void markGuess(participant.id, false)}
+                            aria-label={`${participant.name} no adivinó quién le regalaba`}
+                            className={`pasito-btn pasito-btn-sm ${guess === false ? 'pasito-btn-coral' : ''}`}
+                          >
+                            {guess === false ? '✗ No' : 'No'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </>
         )}
         {current && (
